@@ -1,0 +1,15 @@
+# What the backend image must never contain: secrets, build output, the web client, tests, local data.
+.git
+.github
+.env
+.env.*
+!.env.example
+**/target
+frontend
+tests
+docs
+operations
+deployment
+*.log
+.idea
+.vscode

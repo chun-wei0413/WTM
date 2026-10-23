@@ -1,0 +1,16 @@
+.git
+.github
+.env
+.env.*
+backend
+tests
+docs
+operations
+**/node_modules
+**/dist
+*.log
+.idea
+.vscode
+deployment/backend
+deployment/compose
+deployment/kubernetes

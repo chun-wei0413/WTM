@@ -74,7 +74,7 @@
 
 這個權重(語意 0.7、關鍵字 0.3,各自先縮放到 0 到 1 再相加)被問到時,答案要有數據。做法:在三組題目上把權重從 0.0(只用關鍵字)掃到 1.0(只用語意),
 **在作者題 A 選,在 B、C 驗證**,然後問「0.7 與別的權重,在同一批題目上,差別是不是大到不是運氣」。重跑只需讀已存的結果,不必連資料庫:
-`python scripts/eval-alpha.py`(結果檔 `eval/results/compare-*.json`)。
+`python tests/evaluation/alpha.py`(結果檔 `tests/evaluation/results/compare-*.json`)。
 
 ### 曲線(MRR@10;現行那一列附 95% 信賴區間)
 
@@ -123,7 +123,7 @@
 
 ## 圖庫擴大到 1,305 張之後(2026-10-19)
 
-圖庫從 410 張擴到 1,305 張(新增來源:memes.tw、Imgflip 熱門模板;描述由 Claude 逐張看圖寫成,部分由 Gemini 寫成)。嵌入模型、斷詞、權重都沒變,只有圖庫變大;三組題目重跑(圖庫擴大前的結果存在 `eval/results/before-1305/`)。
+圖庫從 410 張擴到 1,305 張(新增來源:memes.tw、Imgflip 熱門模板;描述由 Claude 逐張看圖寫成,部分由 Gemini 寫成)。嵌入模型、斷詞、權重都沒變,只有圖庫變大;三組題目重跑(圖庫擴大前的結果存在 `tests/evaluation/results/before-1305/`)。
 
 ### 第一步:原封不動重跑,發現標答跟不上圖庫
 
@@ -186,7 +186,7 @@
 
 圖庫從 1,514 張再擴到 1,948 張(memes.tw 與 Imgflip 更後面的頁數,Gemini 寫描述)。這次除了重跑原本三組,還新增**第四組題目 D**,專門量「1,305 張那一版之後才加入的 643 張」,因為 A、B、C 幾乎沒有題目涵蓋它們。
 
-**D 組怎麼來的**(`scripts/eval-writer.py`,結果 `eval/library-queries-new.json`):另一個模型(Gemini,`gemini-3.5-flash-lite`)只看到這 643 張的**名稱**(沒有描述、沒有舊題目、沒有搜尋結果),挑它真的認得的梗,為每個梗寫查詢,共 238 題對應 238 個梗(情境 35、外觀 58、暱稱 17、實體 35、台詞 55、英文 38)。寫題目的模型與選權重的人不同,題目從未用來選過任何設定,但**沒有人逐題審過**。
+**D 組怎麼來的**(`tests/evaluation/writer.py`,結果 `tests/evaluation/queries/library-queries-new.json`):另一個模型(Gemini,`gemini-3.5-flash-lite`)只看到這 643 張的**名稱**(沒有描述、沒有舊題目、沒有搜尋結果),挑它真的認得的梗,為每個梗寫查詢,共 238 題對應 238 個梗(情境 35、外觀 58、暱稱 17、實體 35、台詞 55、英文 38)。寫題目的模型與選權重的人不同,題目從未用來選過任何設定,但**沒有人逐題審過**。
 
 #### 原本三組(題目與標答都沒變)
 
@@ -286,7 +286,7 @@ A 的 95% 信賴區間約 ±4 到 5 個百分點,B 約 ±5 到 8 個百分點。
 
 ### 盲測題的人工判斷
 
-盲測題只算「目標梗」會偏低(第 1 名 16%),因為很多題本來就沒有唯一答案。我另外抽 39 題,逐題判斷「第一個結果使用者會不會接受」(單一評審,細節見 `eval/blind-judgments.json`):
+盲測題只算「目標梗」會偏低(第 1 名 16%),因為很多題本來就沒有唯一答案。我另外抽 39 題,逐題判斷「第一個結果使用者會不會接受」(單一評審,細節見 `tests/evaluation/queries/blind-judgments.json`):
 
 | | 合理 |
 |---|---|
@@ -338,22 +338,22 @@ A 的 95% 信賴區間約 ±4 到 5 個百分點,B 約 ±5 到 8 個百分點。
 需要圖庫的兩個容器和 Ollama 在跑;第一個指令還要應用程式在跑,並用 `.env` 裡的管理員登入。
 
 ```bash
-node scripts/eval-search.mjs --out eval/results/latest.json     # 對執行中的應用程式跑一遍(整條鏈)
-python scripts/eval-compare.py eval/library-queries.json        # 比較各種排序方式(A,約 3 分鐘)
-python scripts/eval-compare.py eval/library-queries-blind.json  # 盲測題(B)
-python scripts/eval-compare.py eval/library-queries-heldout.json --json eval/results/compare-heldout.json   # 留存題(C)
-python scripts/eval-alpha.py                                    # 權重曲線,讀已存的結果,不用資料庫或模型
+node tests/evaluation/search.mjs --out tests/evaluation/results/latest.json     # 對執行中的應用程式跑一遍(整條鏈)
+python tests/evaluation/compare.py tests/evaluation/queries/library-queries.json        # 比較各種排序方式(A,約 3 分鐘)
+python tests/evaluation/compare.py tests/evaluation/queries/library-queries-blind.json  # 盲測題(B)
+python tests/evaluation/compare.py tests/evaluation/queries/library-queries-heldout.json --json tests/evaluation/results/compare-heldout.json   # 留存題(C)
+python tests/evaluation/alpha.py                                    # 權重曲線,讀已存的結果,不用資料庫或模型
 ```
 
 | 檔案 | 內容 |
 |---|---|
-| `eval/library-queries.json` | 作者題 237 題加負向題 8 題 |
-| `eval/library-queries-blind.json` | 盲測題 159 題 |
-| `eval/library-queries-heldout.json` | 留存題 134 題(C),另一個模型只看名稱寫的 |
-| `eval/results/compare-{author,blind,heldout}.json` | 三組題目、每個權重、每一題的結果;`eval-alpha.py` 讀這些 |
-| `eval/blind-judgments.json` | 抽樣的 39 題與判斷 |
-| `eval/results/baseline.json` | 對執行中的應用程式跑 A 題組(237 題)的整條鏈結果(`node scripts/eval-search.mjs --out eval/results/baseline.json`):每題的名次、前幾名的名稱、耗時,加上第 1/3/10 名與 MRR 的摘要。2026-10-19 用 1,305 張圖庫與重標後的標答重跑(之前是 10/13、410 張,舊版是 pg_trgm + RRF 的做法:第 1 名 84%、MRR 0.866) |
-| `eval/library-queries-new.json` | 第四組題目 D,238 題,另一個模型只看名稱寫的,專門量 1,305 張那一版之後新增的 643 張(`scripts/eval-writer.py` 產生) |
-| `eval/results/compare-new.json` | D 組每個系統、每一題的結果 |
-| `scripts/eval-alpha.py` | 從存下來的結果算權重曲線、在 A 選在 B 與 C 驗證、0.7 與其他權重的配對比較 |
-| `scripts/eval-compare.py` | 比較各種排序方式的程式(只用 Python 標準函式庫);「cc+bm25 a=0.7」是現在應用程式的做法;改前的 pg_trgm 做法(「rrf+trgm (before)」)在 2026-10-20 移除 pg_trgm 時一併從腳本拿掉,下面「改前」的數字是當時量到的紀錄,現在的腳本已無法重現 |
+| `tests/evaluation/queries/library-queries.json` | 作者題 237 題加負向題 8 題 |
+| `tests/evaluation/queries/library-queries-blind.json` | 盲測題 159 題 |
+| `tests/evaluation/queries/library-queries-heldout.json` | 留存題 134 題(C),另一個模型只看名稱寫的 |
+| `tests/evaluation/results/compare-{author,blind,heldout}.json` | 三組題目、每個權重、每一題的結果;`eval-alpha.py` 讀這些 |
+| `tests/evaluation/queries/blind-judgments.json` | 抽樣的 39 題與判斷 |
+| `tests/evaluation/results/baseline.json` | 對執行中的應用程式跑 A 題組(237 題)的整條鏈結果(`node tests/evaluation/search.mjs --out tests/evaluation/results/baseline.json`):每題的名次、前幾名的名稱、耗時,加上第 1/3/10 名與 MRR 的摘要。2026-10-19 用 1,305 張圖庫與重標後的標答重跑(之前是 10/13、410 張,舊版是 pg_trgm + RRF 的做法:第 1 名 84%、MRR 0.866) |
+| `tests/evaluation/queries/library-queries-new.json` | 第四組題目 D,238 題,另一個模型只看名稱寫的,專門量 1,305 張那一版之後新增的 643 張(`tests/evaluation/writer.py` 產生) |
+| `tests/evaluation/results/compare-new.json` | D 組每個系統、每一題的結果 |
+| `tests/evaluation/alpha.py` | 從存下來的結果算權重曲線、在 A 選在 B 與 C 驗證、0.7 與其他權重的配對比較 |
+| `tests/evaluation/compare.py` | 比較各種排序方式的程式(只用 Python 標準函式庫);「cc+bm25 a=0.7」是現在應用程式的做法;改前的 pg_trgm 做法(「rrf+trgm (before)」)在 2026-10-20 移除 pg_trgm 時一併從腳本拿掉,下面「改前」的數字是當時量到的紀錄,現在的腳本已無法重現 |

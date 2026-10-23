@@ -81,13 +81,13 @@ flowchart TB
 
 ```powershell
 # 1. 產生 .env,內含隨機產生的密碼(不會覆蓋已存在的 .env)
-powershell -ExecutionPolicy Bypass -File scripts/init-env.ps1
+powershell -ExecutionPolicy Bypass -File operations/init-env.ps1
 
 # 2. 啟動 PostgreSQL(含 pgvector)與物件儲存
-docker compose up -d
+docker compose --project-directory . -f deployment/compose/docker-compose.yml up -d
 
 # 3. 執行應用程式
-mvn spring-boot:run
+mvn -f backend/pom.xml spring-boot:run
 ```
 
 第一位管理員會在啟動時,依 `.env` 裡的 `WTM_ADMIN_USERNAME` 與 `WTM_ADMIN_PASSWORD` 建立。
@@ -102,7 +102,7 @@ ollama pull qwen2.5vl:7b
 $env:WTM_EMBEDDING_PROVIDER = "ollama"
 $env:WTM_VISION_PROVIDER = "ollama"
 $env:WTM_EXPLAINER_PROVIDER = "ollama"
-mvn spring-boot:run
+mvn -f backend/pom.xml spring-boot:run
 ```
 
 本機的看圖模型很小,認得的梗不多,只能描述看到的東西,說不出梗的由來。圖片也可以改交給 Google 的 Gemini 描述,
@@ -115,7 +115,7 @@ mvn spring-boot:run
 需要 **Node.js 20 或更新版本**。後端啟動後:
 
 ```bash
-cd web
+cd frontend
 npm install
 npm run dev        # http://localhost:5173
 ```
@@ -130,7 +130,7 @@ npm run dev        # http://localhost:5173
 管理員另外有「圖庫收集」(加入圖片:選檔案或資料夾、貼網址,並顯示標記進度)、
 「意見回報」(被回報的梗圖:用戶意見與影像模型重新分析的建議並排,由你決定採用或忽略)和
 「圖庫管理」(描述、編輯並核准圖庫條目與模板)。開發伺服器會把 `/api` 轉送到 `localhost:8080`,所以瀏覽器只看到
-一個來源,不需要設定 CORS。`npm run build` 會在 `web/dist` 產生靜態檔案,可以用任何靜態網站服務提供,
+一個來源,不需要設定 CORS。`npm run build` 會在 `frontend/dist` 產生靜態檔案,可以用任何靜態網站服務提供,
 只要把 `/api` 轉送到後端即可(應用程式本身不提供這些檔案)。
 
 ### 用 `curl` 試試看
@@ -168,9 +168,9 @@ EOF
 
 **CI**(`.github/workflows/ci.yml`)在每次推到 `main` 和每個 pull request 時執行,三個工作並行:後端測試(`mvn verify`,
 用 Testcontainers;因為模型是 mock,不需要顯示卡)、前端檢查(型別檢查、測試、建置),以及確認兩個 Docker 映像檔建得起來。
-搜尋評測(`eval/`)要用真模型和真實圖庫,所以不在 CI 裡。
+搜尋評測(`tests/evaluation/`)要用真模型和真實圖庫,所以不在 CI 裡。
 
-**映像檔。** `Dockerfile` 建置後端(Maven 編譯,再放進 Java 21 執行環境,以非 root 使用者執行);`web/Dockerfile`
+**映像檔。** `deployment/backend/Dockerfile` 建置後端(Maven 編譯,再放進 Java 21 執行環境,以非 root 使用者執行);`deployment/frontend/Dockerfile`
 建置前端(Vite 編譯,再放進 nginx,由 nginx 把 `/api` 轉給後端)。映像檔裡沒有任何秘密:資料庫、儲存、密碼與模型設定
 都用環境變數傳入。
 
@@ -178,17 +178,17 @@ EOF
 以 `0.1.0`、`0.1`、`latest` 三個標籤發布到 Docker Hub。需要在倉庫設定兩個 secret:`DOCKERHUB_USERNAME` 與
 `DOCKERHUB_TOKEN`(存取權杖,不是密碼)。
 
-**用映像檔執行。** [`docker-compose.app.yml`](docker-compose.app.yml) 會一次啟動前端、後端、PostgreSQL 與物件儲存,
+**用映像檔執行。** [`deployment/compose/docker-compose.app.yml`](deployment/compose/docker-compose.app.yml) 會一次啟動前端、後端、PostgreSQL 與物件儲存,
 開 http://localhost:8080 即可。Ollama 不在容器裡:請在同一台機器上執行它,或把模型維持在 `mock`。
 
 ```bash
-docker compose -f docker-compose.app.yml up -d
+docker compose --project-directory . -f deployment/compose/docker-compose.app.yml up -d
 ```
 
 後端用容器名稱連物件儲存,但瀏覽器連不到那個名稱,所以暫時的圖片位址使用 `WTM_STORAGE_PUBLIC_ENDPOINT`
 (預設 `http://localhost:9000`)。如果是從另一台機器開啟應用程式,要把它設成那台機器連得到的位址。
 
-[`k8s/wtm.yaml`](k8s/wtm.yaml) 是同一套服務寫成 Kubernetes 的版本(學習用的練習)。它的 YAML 與用到的名稱已對照過 Compose 檔,
+[`deployment/kubernetes/wtm.yaml`](deployment/kubernetes/wtm.yaml) 是同一套服務寫成 Kubernetes 的版本(學習用的練習)。它的 YAML 與用到的名稱已對照過 Compose 檔,
 但**沒有在叢集上實際跑過**,也不在 CI 裡測試。
 
 ## API
@@ -235,16 +235,16 @@ docker compose -f docker-compose.app.yml up -d
 ## 測試
 
 ```bash
-mvn test
+mvn -f backend/pom.xml test
 ```
 
-後端預設會執行 355 個測試(另有下面一個需要手動啟用的評測)。整合測試會用 Testcontainers 啟動真正的
+單元、整合與架構測試在 `backend/src/test/`(見 [TESTING.zh-TW.md](TESTING.zh-TW.md))。後端預設會執行 355 個測試(另有下面一個需要手動啟用的評測)。整合測試會用 Testcontainers 啟動真正的
 PostgreSQL(含 pgvector)與相容 S3 的儲存服務,沒有開啟 Docker 時會自動跳過。
 
 網頁前端有 354 個測試(涵蓋各頁面、文字框編輯與文字縮放的運算、API 客戶端、收藏、登入狀態):
 
 ```bash
-cd web
+cd frontend
 npm test
 npm run typecheck
 ```
@@ -252,7 +252,7 @@ npm run typecheck
 一個評測使用**真正**的向量模型,不包含在一般建置裡:
 
 ```bash
-mvn test -Dtest=SearchQualityEvalTest -Dwtm.eval=true       # 檢索品質 → target/search-eval.txt
+mvn -f backend/pom.xml test -Dtest=SearchQualityEvalTest -Dwtm.eval=true   # 檢索品質 → backend/target/search-eval.txt
 ```
 
 ## 實測結果
@@ -279,10 +279,10 @@ mvn test -Dtest=SearchQualityEvalTest -Dwtm.eval=true       # 檢索品質 → t
 
 ### 在真實圖庫上
 
-`eval/library-queries.json` 裡有 237 句有正確答案的搜尋(情境、長相、暱稱、名稱、作品與角色、經典台詞、錯字)、
+`tests/evaluation/queries/library-queries.json` 裡有 237 句有正確答案的搜尋(情境、長相、暱稱、名稱、作品與角色、經典台詞、錯字)、
 8 句沒有正確答案的搜尋,以及它們該找到的梗圖。完整、最新的評測(含各種排序方式的比較、信賴區間與限制)請看
 [EVALUATION.zh-TW.md](EVALUATION.zh-TW.md)。以下是最早的量測,其中 46 句、171 張圖:
-`node scripts/eval-search.mjs` 會對執行中的應用程式跑一遍,印出命中率,以及每個沒命中的查詢實際找到了什麼。
+`node tests/evaluation/search.mjs` 會對執行中的應用程式跑一遍,印出命中率,以及每個沒命中的查詢實際找到了什麼。
 第一次量測的結果(171 張可搜尋的梗圖、`bge-m3`):
 
 | 搜尋類型 | 句數 | 第 1 名 | 前 3 名 | 前 10 名 |
@@ -340,8 +340,21 @@ mvn test -Dtest=SearchQualityEvalTest -Dwtm.eval=true       # 檢索品質 → t
 
 ## 專案結構
 
+第一層資料夾的名稱就是它的用途:
+
 ```
-src/main/java/com/wtm
+backend/       Spring Boot 應用程式(Maven 專案)
+frontend/      React + TypeScript 網頁前端(Vite)
+tests/         需要執行中系統的測試:evaluation/(檢索評測)、load/(k6 壓力測試)
+deployment/    怎麼部署:backend/ 與 frontend/(Dockerfile、nginx)、compose/、kubernetes/
+operations/    營運腳本:產生 .env、匯出與匯入資料
+docs/          文件
+```
+
+後端內部:
+
+```
+backend/src/main/java/com/wtm
 ├── curation        核心:圖片變成有描述、已核准的模板
 ├── discovery       核心:搜尋、挑一張梗圖、收藏、搜尋索引
 ├── feedback        支援:回報與模型的第二次檢視
@@ -357,8 +370,7 @@ src/main/java/com/wtm
 │         └── out/...         JDBC、Ollama / Gemini / 模擬模型、S3、圖片檢查、下載器
 ├── shared          共用核心(TemplateId、UserId、MemeProfile、Slot、Reference)、共用例外、物件儲存、限流與視覺模型的 port、S3 轉接器
 └── config          依 context 組裝元件、錯誤對應與必要密碼的啟動檢查
-src/main/resources/db/migration    Flyway 遷移
-web/                               React + TypeScript 網頁前端(Vite)
+backend/src/main/resources/db/migration    Flyway 遷移
 docs/DECISIONS.md                  為什麼這樣設計(英文)
 ```
 
@@ -376,4 +388,4 @@ docs/DECISIONS.md                  為什麼這樣設計(英文)
 | `WTM_EMBEDDING_PROVIDER`、`WTM_EXPLAINER_PROVIDER` | `mock`(預設)或 `ollama` |
 | `GEMINI_API_KEY` | 只有 `WTM_VISION_PROVIDER=gemini` 時需要:Google AI Studio 的金鑰,不要 commit |
 
-其他設定都在 [`application.yml`](src/main/resources/application.yml)。
+其他設定都在 [`application.yml`](backend/src/main/resources/application.yml)。

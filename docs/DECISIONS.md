@@ -170,7 +170,7 @@ and above are slightly worse (−0.008 to −0.019, p ≤ 0.008). So 0.7 is **no
 semantic ranking alone it gains 0.019 MRR (p < 0.001) and 0.019 in the first ten (p = 0.04), but only 0.013 in the first
 result (p = 0.09), and on the held-out queries alone none of the three gains is significant (p = 0.08, 0.12, 1.0); the larger value of the
 keyword ranking is the fallback. The result holds for this library, this embedding model, the two-character segmentation
-and the min-max scaling of each list; changing any of them means measuring again (`python scripts/eval-alpha.py`).
+and the min-max scaling of each list; changing any of them means measuring again (`python tests/evaluation/alpha.py`).
 
 **Re-measured on the 1,305-meme library (2026-10-19), same queries.** MRR@10 at 0.7 fell to 0.710, 0.151 and 0.724 (much of the
 fall was right answers the old labels did not cover: after adding 144 names of new copies of the same meme to the expected lists of 75 of the author's queries, A is 0.827 and first place 76%; B and C were not relabelled). The claim "highest on every set" no longer holds
@@ -198,7 +198,7 @@ result 83%, top three 90%, top ten 95%, MRR 0.87; 72% / 81% / 89% with the embed
 stay, without an extra dependency. The `pg_trgm` extension and its index are still in the database, unused by the search.
 
 **What was measured for the first version** (real `bge-m3` through Ollama; 12 hand-written templates, 20 situation
-queries; run with `mvn test -Dtest=SearchQualityEvalTest -Dwtm.eval=true`):
+queries; run with `mvn -f backend/pom.xml test -Dtest=SearchQualityEvalTest -Dwtm.eval=true`):
 
 | | first result correct | in top 3 | MRR |
 |---|---|---|---|
@@ -292,7 +292,7 @@ three. Both steps would slot into `RunGenerationHandler` without changing any po
 production.
 
 **Decision.** No secret has a default. They come from `.env` (git-ignored) or real environment
-variables; `scripts/init-env.ps1` generates random ones and never overwrites an existing file.
+variables; `operations/init-env.ps1` generates random ones and never overwrites an existing file.
 
 **A trap worth recording.** Removing the defaults was not enough. When a bound property contains an
 unresolved `${NAME}`, Spring Boot keeps it as **literal text** instead of failing, so a forgotten
@@ -565,7 +565,7 @@ what search depends on.
   deliberately left out: it needs a graphics card and the real library, so it cannot be a reliable check.
 - **Release by tag, to Docker Hub.** `v*` tags run CI again and then publish. Publishing is tied to a tag, not to every
   push, so what is published is a version somebody chose. The images are public because the repository is, and
-  they contain only the code: no `.env`, no secrets, no pictures (a `.dockerignore` keeps them out).
+  they contain only the code: no `.env`, no secrets, no pictures (a `Dockerfile.dockerignore` next to each Dockerfile keeps them out).
 - **One address was not enough for the object storage.** The application used a single storage address both to talk to the
   store and to sign the temporary picture addresses handed to browsers. In a container the first is a name only that network
   knows (`object-storage`) and the second must be something a browser can open. `WTM_STORAGE_PUBLIC_ENDPOINT` is the
@@ -610,9 +610,9 @@ something grounded in them; the generation that decision 19 removed was a differ
 - **The user's words are quoted, not obeyed.** The situation is put in the prompt as content to judge, with its line breaks
   removed, as the complaints of decision 17 are.
 
-**What was measured, and why the model no longer chooses** (`node scripts/eval-pick.mjs` against the first version: the 46
+**What was measured, and why the model no longer chooses** (`node tests/evaluation/pick.mjs` against the first version: the 46
 searches of the real library, eight candidates each, run twice on the same day; the first run is
-`eval/results/pick-baseline.json`):
+`tests/evaluation/results/pick-baseline.json`):
 
 | | closest search result right | right meme among the eight | the model's pick right |
 |---|---|---|---|

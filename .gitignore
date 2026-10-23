@@ -38,8 +38,8 @@ secrets/
 # Kubernetes: cluster credentials, and any Secret manifest written out with real values
 kubeconfig*
 *.kubeconfig
-k8s/*secret*.yaml
-k8s/*secret*.yml
+deployment/kubernetes/*secret*.yaml
+deployment/kubernetes/*secret*.yml
 
 # Claude Code's local folder: personal settings and skills. Some of the skills (docx, pdf, pptx) are under
 # Anthropic's own license, which does not allow copies to be redistributed, so none of it is committed.
@@ -56,11 +56,12 @@ wtm-data/
 *.bak
 
 # Results of the library evaluations; baseline.json (search) and pick-baseline.json (pick one) are the committed references
-eval/results/*
-!eval/results/baseline.json
-!eval/results/pick-baseline.json
-!eval/results/compare-author.json
-!eval/results/compare-blind.json
-!eval/results/compare-heldout.json
-!eval/results/compare-new.json
-!eval/results/before-1305/
+tests/evaluation/results/*
+!tests/evaluation/results/baseline.json
+!tests/evaluation/results/pick-baseline.json
+!tests/evaluation/results/compare-author.json
+!tests/evaluation/results/compare-blind.json
+!tests/evaluation/results/compare-heldout.json
+!tests/evaluation/results/compare-new.json
+!tests/evaluation/results/before-1305/
+__pycache__/

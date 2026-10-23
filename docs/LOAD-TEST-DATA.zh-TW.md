@@ -21,8 +21,8 @@
 
 ## 怎麼測的
 
-- 工具:**k6**,跑在 `grafana/k6` 容器裡,本機沒有安裝任何東西。腳本在 [`scripts/load/search.js`](../scripts/load/search.js),用 [`scripts/load/run.sh`](../scripts/load/run.sh) 執行。
-- 打的是 `GET /api/templates/search`,查詢是評測題目(`eval/library-queries.json`)裡的約 400 句,隨機抽;`record=false`,所以不會寫進熱門搜尋。
+- 工具:**k6**,跑在 `grafana/k6` 容器裡,本機沒有安裝任何東西。腳本在 [`tests/load/search.js`](../tests/load/search.js),用 [`tests/load/run.sh`](../tests/load/run.sh) 執行。
+- 打的是 `GET /api/templates/search`,查詢是評測題目(`tests/evaluation/queries/library-queries.json`)裡的約 400 句,隨機抽;`record=false`,所以不會寫進熱門搜尋。
 - **兩種施壓方式:**
   - **固定到達率(開放模型):** 每秒送進固定數量的新搜尋,不管伺服器慢不慢。這才看得出過載時延遲怎麼暴增。每個速率單獨跑 30 秒。
   - **固定人數(封閉模型):** N 個虛擬使用者,每人搜完等 1 到 3 秒再搜,更接近真人。
@@ -181,7 +181,7 @@
 ## 這些數字的限制
 
 - **測試工具、應用程式、資料庫、Ollama 都在同一台電腦上**(RTX 4060),互相搶 CPU 與記憶體。結果是「這台機器」的上限。
-- 後端是用 `mvn spring-boot:run` 的開發模式跑的,不是最佳化過的正式部署;JVM 與連線池都是預設值。
+- 後端是用 `mvn -f backend/pom.xml spring-boot:run` 的開發模式跑的,不是最佳化過的正式部署;JVM 與連線池都是預設值。
 - 查詢只有約 400 種,資料庫與作業系統的快取都已暖機,比真實的長尾查詢樂觀。應用程式本身沒有查詢向量快取。
 - 每個速率只跑了 30 秒、一次,沒有重複;小於 10% 的差異不要當成有意義。
 - 沒有測登入、註冊與檢舉(登入限流在記憶體裡,而測試是共用一個 token);收藏的寫入有測(E4),但沒有測「管理員同時匯入圖片或排程在打標籤」。
@@ -232,17 +232,17 @@
 ## 重跑
 
 ```bash
-scripts/load/run.sh                              # 固定到達率,每秒 1 到 20 次,每階 30 秒
-STEPS=40 STEP_SECS=30 scripts/load/run.sh        # 指定每秒 40 次
-MODE=users USERS=100 scripts/load/run.sh         # 100 位同時使用者
-MODE=soak RATE=40 DURATION=10m scripts/load/run.sh   # 浸泡
-MODE=spike SPIKE=5,120,5 STEP_SECS=40 scripts/load/run.sh   # 尖峰
-scripts/load/run.sh journey.js                   # 真人完整流程
-RATE=30 DURATION=120s PICKS_PER_MIN=9 scripts/load/run.sh mixed.js   # 搜尋加挑圖
-python scripts/load/sample-metrics.py 700 out.csv 5   # 另一個視窗:記錄後端資源
+tests/load/run.sh                              # 固定到達率,每秒 1 到 20 次,每階 30 秒
+STEPS=40 STEP_SECS=30 tests/load/run.sh        # 指定每秒 40 次
+MODE=users USERS=100 tests/load/run.sh         # 100 位同時使用者
+MODE=soak RATE=40 DURATION=10m tests/load/run.sh   # 浸泡
+MODE=spike SPIKE=5,120,5 STEP_SECS=40 tests/load/run.sh   # 尖峰
+tests/load/run.sh journey.js                   # 真人完整流程
+RATE=30 DURATION=120s PICKS_PER_MIN=9 tests/load/run.sh mixed.js   # 搜尋加挑圖
+python tests/load/sample-metrics.py 700 out.csv 5   # 另一個視窗:記錄後端資源
 ```
 
-需要 Docker 與執行中的應用程式。原始的 k6 摘要寫在 `eval/results/load-search-*.json`(不進版控)。
+需要 Docker 與執行中的應用程式。原始的 k6 摘要寫在 `tests/evaluation/results/load-search-*.json`(不進版控)。
 
 ## 附錄 A:每一次測試的精確數字
 
@@ -274,7 +274,7 @@ python scripts/load/sample-metrics.py 700 out.csv 5   # 另一個視窗:記錄�
 
 第二輪(E1 到 E6)的精確數字直接寫在上面「第二輪」一節的各個表格裡。
 
-原始資料:`eval/results/load-*.json`(k6 的 `--summary-export`,依時間順序對應 A1 到 D5,不進版控)。
+原始資料:`tests/evaluation/results/load-*.json`(k6 的 `--summary-export`,依時間順序對應 A1 到 D5,不進版控)。
 
 ### 挑一張(`POST /api/templates/pick`)
 

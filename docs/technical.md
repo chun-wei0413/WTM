@@ -81,13 +81,13 @@ You need **JDK 21**, **Maven** and **Docker**. Ollama is optional.
 
 ```powershell
 # 1. Create .env with freshly generated random secrets (never overwrites an existing one)
-powershell -ExecutionPolicy Bypass -File scripts/init-env.ps1
+powershell -ExecutionPolicy Bypass -File operations/init-env.ps1
 
 # 2. Start PostgreSQL (with pgvector) and the object storage
-docker compose up -d
+docker compose --project-directory . -f deployment/compose/docker-compose.yml up -d
 
 # 3. Run the application
-mvn spring-boot:run
+mvn -f backend/pom.xml spring-boot:run
 ```
 
 The first administrator is created at startup from `WTM_ADMIN_USERNAME` and
@@ -102,7 +102,7 @@ ollama pull qwen2.5vl:7b
 $env:WTM_EMBEDDING_PROVIDER = "ollama"
 $env:WTM_VISION_PROVIDER = "ollama"
 $env:WTM_EXPLAINER_PROVIDER = "ollama"
-mvn spring-boot:run
+mvn -f backend/pom.xml spring-boot:run
 ```
 
 The local vision model is small and does not know many memes, so it describes what it sees but cannot say where a meme
@@ -115,7 +115,7 @@ machine, and on the free tier Google may use it to improve its products, so use 
 You need **Node.js 20 or newer**. With the backend running:
 
 ```bash
-cd web
+cd frontend
 npm install
 npm run dev        # http://localhost:5173
 ```
@@ -132,7 +132,7 @@ The web client has three pages for everyone:
 Administrators also get **圖庫收集** (add pictures: choose files or a folder, or paste an address; shows tagging progress), **意見回報** (reported memes: the complaints next to the vision model's new
 proposal, to adopt or dismiss) and **圖庫管理** (describe, edit and approve library entries and templates).
 The dev server forwards `/api` to `localhost:8080`, so the browser sees
-a single origin and no CORS setup is needed. `npm run build` produces static files in `web/dist` that
+a single origin and no CORS setup is needed. `npm run build` produces static files in `frontend/dist` that
 any static host can serve, as long as `/api` is forwarded to the backend (the application does not serve
 them itself).
 
@@ -173,29 +173,29 @@ You can also drop pictures into the `inbox` folder of the data folder, paste an 
 **CI** (`.github/workflows/ci.yml`) runs on every push to `main` and every pull request, three jobs in parallel: the
 backend tests (`mvn verify`, with Testcontainers; no graphics card is needed because the models are mocks), the web
 checks (type check, tests, build) and a check that both Docker images build. The evaluation of the search
-(`eval/`) uses the real models and a real library, so it is not part of CI.
+(`tests/evaluation/`) uses the real models and a real library, so it is not part of CI.
 
-**Images.** `Dockerfile` builds the backend (Maven, then a Java 21 runtime, running as a non-root user) and
-`web/Dockerfile` builds the web client (Vite, then nginx, which also passes `/api` on to the backend). Nothing secret
+**Images.** `deployment/backend/Dockerfile` builds the backend (Maven, then a Java 21 runtime, running as a non-root user) and
+`deployment/frontend/Dockerfile` builds the web client (Vite, then nginx, which also passes `/api` on to the backend). Nothing secret
 is inside an image: the database, storage, secrets and model settings are environment variables.
 
 **Release.** Pushing a tag such as `v0.1.0` runs CI again and then publishes `russellli/wtm-backend` and
 `russellli/wtm-web` to Docker Hub as `0.1.0`, `0.1` and `latest`. It needs two repository secrets,
 `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (an access token, not the password).
 
-**Run it from the images.** [`docker-compose.app.yml`](docker-compose.app.yml) starts the web client, the backend,
+**Run it from the images.** [`deployment/compose/docker-compose.app.yml`](deployment/compose/docker-compose.app.yml) starts the web client, the backend,
 PostgreSQL and the object storage together; open http://localhost:8080. Ollama is not in a container: run it on the
 same machine, or leave the model providers on `mock`.
 
 ```bash
-docker compose -f docker-compose.app.yml up -d
+docker compose --project-directory . -f deployment/compose/docker-compose.app.yml up -d
 ```
 
 The backend reaches the object storage by its container name, but a browser cannot, so the temporary picture
 addresses use `WTM_STORAGE_PUBLIC_ENDPOINT` (default `http://localhost:9000`). If the application is opened from
 another machine, set it to an address that machine can reach.
 
-[`k8s/wtm.yaml`](k8s/wtm.yaml) is the same stack written for Kubernetes (a learning exercise). Its YAML and the names it uses
+[`deployment/kubernetes/wtm.yaml`](deployment/kubernetes/wtm.yaml) is the same stack written for Kubernetes (a learning exercise). Its YAML and the names it uses
 were checked against the Compose file, but it has **not been run on a cluster** and is not tested in CI.
 
 ## API
@@ -242,17 +242,17 @@ registration can be switched off with `wtm.security.registration-enabled=false`.
 ## Tests
 
 ```bash
-mvn test
+mvn -f backend/pom.xml test
 ```
 
-The backend has 355 tests that run by default (plus the on-demand evaluation below). The integration
+Unit, integration and architecture tests are in `backend/src/test/` (see [TESTING.zh-TW.md](TESTING.zh-TW.md)). The backend has 355 tests that run by default (plus the on-demand evaluation below). The integration
 tests start real PostgreSQL (pgvector) and an S3-compatible store with Testcontainers and are skipped
 automatically when Docker is not running.
 
 The web client has 354 tests (pages, the box editor and text fitting, the API client, favorites, sign-in state):
 
 ```bash
-cd web
+cd frontend
 npm test
 npm run typecheck
 ```
@@ -260,7 +260,7 @@ npm run typecheck
 One evaluation uses the **real** embedding model and is excluded from the normal build:
 
 ```bash
-mvn test -Dtest=SearchQualityEvalTest -Dwtm.eval=true       # retrieval quality → target/search-eval.txt
+mvn -f backend/pom.xml test -Dtest=SearchQualityEvalTest -Dwtm.eval=true   # retrieval quality → backend/target/search-eval.txt
 ```
 
 ## What was measured
@@ -292,9 +292,9 @@ absolute numbers as optimistic and use them to compare changes):
 
 ### On the real library
 
-`eval/library-queries.json` holds 237 searches with a right answer (situations, looks, nicknames, names, works and
+`tests/evaluation/queries/library-queries.json` holds 237 searches with a right answer (situations, looks, nicknames, names, works and
 characters, remembered lines, typos) and 8 that have none, together with the memes that answer them;
-`node scripts/eval-search.mjs` runs them against the running application and prints the hit rates and what was found
+`node tests/evaluation/search.mjs` runs them against the running application and prints the hit rates and what was found
 instead for every miss. The full, current evaluation, with a comparison of ways of ranking, confidence intervals and the
 limits, is in [EVALUATION.zh-TW.md](EVALUATION.zh-TW.md) (Traditional Chinese). The first measurement, on 46 of those
 searches and 171 searchable memes, with `bge-m3`:
@@ -367,8 +367,21 @@ More detail, including an experiment that was **not** adopted and why, is in
 
 ## Project layout
 
+The first level of folders says what each part is for:
+
 ```
-src/main/java/com/wtm
+backend/       the Spring Boot application (Maven project)
+frontend/      the React + TypeScript web client (Vite)
+tests/         tests that need the running system: evaluation/ (search quality), load/ (k6)
+deployment/    how it is shipped: backend/ and frontend/ (Dockerfiles, nginx), compose/, kubernetes/
+operations/    scripts to run it: create .env, export and import the data
+docs/          documentation
+```
+
+Inside the backend:
+
+```
+backend/src/main/java/com/wtm
 ├── curation        core: pictures become described, approved templates
 ├── discovery       core: search, picking a meme, favorites, the search index
 ├── feedback        supporting: reports and the model's second look
@@ -384,8 +397,7 @@ src/main/java/com/wtm
 │         └── out/...         JDBC, Ollama / Gemini / mock models, S3, image checks, downloader
 ├── shared          the shared kernel (TemplateId, UserId, MemeProfile, Slot, Reference), shared exceptions, the ports for object storage, rate limiting and the vision model, the S3 adapter
 └── config          wiring per context, error mapping and the startup check for required secrets
-src/main/resources/db/migration    Flyway migrations
-web/                               React + TypeScript web client (Vite)
+backend/src/main/resources/db/migration    Flyway migrations
 docs/DECISIONS.md                  why it is built this way
 ```
 
@@ -403,4 +415,4 @@ Secrets come from `.env` or real environment variables. None has a default.
 | `WTM_EMBEDDING_PROVIDER`, `WTM_EXPLAINER_PROVIDER` | `mock` (default) or `ollama` |
 | `GEMINI_API_KEY` | Only for `WTM_VISION_PROVIDER=gemini`: a key from Google AI Studio. Never commit it |
 
-Everything else is in [`application.yml`](src/main/resources/application.yml).
+Everything else is in [`application.yml`](backend/src/main/resources/application.yml).

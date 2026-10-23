@@ -16,10 +16,10 @@
 
 ## 1. 舊電腦:匯出
 
-兩個容器要開著(`docker compose up -d`),應用程式不用關。
+兩個容器要開著(`docker compose --project-directory . -f deployment/compose/docker-compose.yml up -d`),應用程式不用關。
 
 ```bash
-bash scripts/export-data.sh
+bash operations/export-data.sh
 ```
 
 它會寫到 `<資料資料夾>/backups/wtm-export-<日期>/`(2,100 張梗圖約 800 MB),並檢查每一張梗圖都有圖片。
@@ -56,19 +56,19 @@ ollama pull qwen2.5vl:7b                    # 看圖
 
 ```bash
 git clone https://github.com/chun-wei0413/WTM.git && cd WTM
-bash scripts/init-env.sh                    # 產生含新隨機機密的 .env;資料放在 ~/wtm-data
-docker compose up -d
+bash operations/init-env.sh                    # 產生含新隨機機密的 .env;資料放在 ~/wtm-data
+docker compose --project-directory . -f deployment/compose/docker-compose.yml up -d
 ```
 
 `init-env.sh` 不會覆蓋已存在的 `.env`,也不會印出機密。想把資料放在別顆硬碟,在後面加資料夾:
-`bash scripts/init-env.sh /Volumes/Big/wtm-data`。
+`bash operations/init-env.sh /Volumes/Big/wtm-data`。
 
 ## 4. Mac:匯入圖庫
 
 在這台 Mac 還沒有啟動過應用程式之前:
 
 ```bash
-bash scripts/import-data.sh ~/Downloads/wtm-export-<日期>
+bash operations/import-data.sh ~/Downloads/wtm-export-<日期>
 ```
 
 它會用 `MANIFEST.txt` 檢查備份檔、載入資料庫與圖片,最後把筆數和匯出時比對。如果資料庫裡已經有梗圖,
@@ -87,8 +87,8 @@ WTM_EXPLAINER_PROVIDER=ollama
 用 `gemini` 的話,還要在這台 Mac 的 `.env` 自己加 `GEMINI_API_KEY=...`;金鑰不會跟著匯出。然後:
 
 ```bash
-mvn spring-boot:run                         # 應用程式,http://localhost:8080
-cd web && npm install && npm run dev        # 網頁,http://localhost:5173
+mvn -f backend/pom.xml spring-boot:run                         # 應用程式,http://localhost:8080
+cd frontend && npm install && npm run dev        # 網頁,http://localhost:5173
 ```
 
 **登入。** 帳號是跟著資料庫一起來的,所以用**舊電腦上管理員的密碼**登入。新 `.env` 裡的 `WTM_ADMIN_PASSWORD`
@@ -96,7 +96,7 @@ cd web && npm install && npm run dev        # 網頁,http://localhost:5173
 
 ## 或者:整個網站都放在 Docker 裡跑
 
-步驟 4 和 5 是從原始碼執行,適合開發。如果只是要讓網站一直開著,用 `docker-compose.app.yml` 把全部放進容器
+步驟 4 和 5 是從原始碼執行,適合開發。如果只是要讓網站一直開著,用 `deployment/compose/docker-compose.app.yml` 把全部放進容器
 (只有一個網址 http://localhost:8080;映像檔建好之後不需要 Java 或 Node)。
 
 **在 Mac 上自己建映像檔。** Docker Hub 上的映像檔只有 Intel/AMD 版本,而且可能比你的程式碼舊
@@ -111,27 +111,27 @@ docker build -t wtm-local/wtm-web:local web
 容器名稱也不一樣。只先啟動這兩個,並告訴匯入腳本它們的名字:
 
 ```bash
-docker compose -f docker-compose.app.yml up -d postgres object-storage
+docker compose --project-directory . -f deployment/compose/docker-compose.app.yml up -d postgres object-storage
 PG_CONTAINER=wtm-app-postgres-1 S3_CONTAINER=wtm-app-object-storage-1 \
-  bash scripts/import-data.sh ~/Downloads/wtm-export-<日期>
+  bash operations/import-data.sh ~/Downloads/wtm-export-<日期>
 ```
 
 **啟動**,`.env` 裡要有步驟 5 的模型設定(Ollama 跑在 Mac 上,不在容器裡;用 `brew services start ollama`
 讓它常駐):
 
 ```bash
-IMAGE_NAMESPACE=wtm-local WTM_VERSION=local docker compose -f docker-compose.app.yml up -d
+IMAGE_NAMESPACE=wtm-local WTM_VERSION=local docker compose --project-directory . -f deployment/compose/docker-compose.app.yml up -d
 ```
 
 重開機後執行同一行即可。改過程式碼的話,要先重建映像檔。要停掉:
-`docker compose -f docker-compose.app.yml down`(volume 和圖庫都會保留;千萬不要加 `-v`)。
-匯出腳本也要加同樣的兩個名字:`PG_CONTAINER=wtm-app-postgres-1 S3_CONTAINER=wtm-app-object-storage-1 bash scripts/export-data.sh`。
+`docker compose --project-directory . -f deployment/compose/docker-compose.app.yml down`(volume 和圖庫都會保留;千萬不要加 `-v`)。
+匯出腳本也要加同樣的兩個名字:`PG_CONTAINER=wtm-app-postgres-1 S3_CONTAINER=wtm-app-object-storage-1 bash operations/export-data.sh`。
 
 ## 出問題時
 
 | 看到什麼 | 代表什麼 |
 |---|---|
-| `bad interpreter: /bin/bash^M` | 腳本是用 Windows 的換行存的。用 clone 的不會發生(`.gitattributes` 擋住了);如果是手動複製檔案,執行 `sed -i '' 's/\r$//' scripts/*.sh` |
+| `bad interpreter: /bin/bash^M` | 腳本是用 Windows 的換行存的。用 clone 的不會發生(`.gitattributes` 擋住了);如果是手動複製檔案,執行 `sed -i '' 's/\r$//' operations/*.sh` |
 | `The database '...' did not become ready` | Docker Desktop 還在啟動,等一分鐘再跑一次 |
 | `This database already holds N memes` | 這台 Mac 已經有圖庫。真的要取代才加 `--force` |
 | `db.dump does not match MANIFEST.txt` | 複製過程損壞了,重新複製整個資料夾 |
@@ -155,5 +155,5 @@ SQL
 
 ## 當作備份用
 
-同樣的腳本就是備份與還原:偶爾執行 `scripts/export-data.sh`,把資料夾放到別的地方保管。
+同樣的腳本就是備份與還原:偶爾執行 `operations/export-data.sh`,把資料夾放到別的地方保管。
 要還原時,照步驟 3 和 4 從全新的環境開始。

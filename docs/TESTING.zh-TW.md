@@ -17,6 +17,10 @@
 
 **自動化(CI):** 每次推到 `main` 與每個 pull request 都跑後端測試、前端型別檢查與測試與建置、Docker 映像檔建置。評測與壓力測試不在 CI 裡。
 
+## 測試放在哪裡
+
+單元、整合、架構測試跟著各自的專案,用平常的指令就能跑:後端在 `backend/src/test/`,前端的測試檔和原始碼放在一起(`frontend/src/**/*.test.ts(x)`)。需要真實環境的放在 `tests/`:`evaluation/`(檢索評測的題目、腳本與結果)、`load/`(k6)。
+
 ## 沒有測什麼
 
 - 沒有自動化的**端對端瀏覽器測試**,介面靠人工檢查(桌面、手機寬度、深色模式)。
@@ -28,11 +32,11 @@
 ## 怎麼執行
 
 ```bash
-mvn test                                                 # 後端(整合測試需要 Docker)
-mvn test -Dtest=SearchQualityEvalTest -Dwtm.eval=true    # 用真向量模型量檢索
-cd web && npm test && npm run typecheck                  # 前端
-node scripts/eval-search.mjs --out eval/results/baseline.json   # 端對端評測(需應用程式在跑)
-scripts/load/run.sh                                      # 壓力測試
+mvn -f backend/pom.xml test                              # 後端(整合測試需要 Docker)
+mvn -f backend/pom.xml test -Dtest=SearchQualityEvalTest -Dwtm.eval=true   # 用真向量模型量檢索
+cd frontend && npm test && npm run typecheck             # 前端
+node tests/evaluation/search.mjs --out tests/evaluation/results/baseline.json   # 端對端評測(需應用程式在跑)
+tests/load/run.sh                                      # 壓力測試
 ```
 
 測試資料很安全:整合測試用自己的容器;評測與壓力測試不改圖庫內容(搜尋不留紀錄,收藏先加後刪,且不動原有收藏)。

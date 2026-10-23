@@ -39,12 +39,12 @@
 ## 重跑
 
 ```bash
-scripts/load/run.sh                                  # 階梯加壓
-MODE=users USERS=150,250 scripts/load/run.sh         # 同時使用者
-MODE=soak RATE=40 DURATION=10m scripts/load/run.sh   # 浸泡
-MODE=spike SPIKE=5,120,5 scripts/load/run.sh         # 尖峰
-scripts/load/run.sh journey.js                       # 真人完整流程
-RATE=30 DURATION=120s PICKS_PER_MIN=9 scripts/load/run.sh mixed.js   # 搜尋加挑圖
+tests/load/run.sh                                  # 階梯加壓
+MODE=users USERS=150,250 tests/load/run.sh         # 同時使用者
+MODE=soak RATE=40 DURATION=10m tests/load/run.sh   # 浸泡
+MODE=spike SPIKE=5,120,5 tests/load/run.sh         # 尖峰
+tests/load/run.sh journey.js                       # 真人完整流程
+RATE=30 DURATION=120s PICKS_PER_MIN=9 tests/load/run.sh mixed.js   # 搜尋加挑圖
 ```
 
 需要 Docker 與執行中的應用程式。k6 跑在容器裡,不用安裝。

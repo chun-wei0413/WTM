@@ -90,7 +90,7 @@ WTM 會先找出最接近的八張,把最接近的一張交給你,並附上語�
 映像檔放在 Docker Hub(`russellli/wtm-backend`、`russellli/wtm-web`)。準備好專案的 `.env` 之後:
 
 ```bash
-docker compose -f docker-compose.app.yml up -d   # 然後開 http://localhost:8080
+docker compose --project-directory . -f deployment/compose/docker-compose.app.yml up -d   # 然後開 http://localhost:8080
 ```
 
 它會啟動什麼、怎麼發布版本,請看 [docs/technical.zh-TW.md](docs/technical.zh-TW.md)。

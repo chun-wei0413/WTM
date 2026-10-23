@@ -99,7 +99,7 @@ picture in `docs/images/confused-nick-young.jpeg` is a meme collected from the w
 The images are on Docker Hub (`russellli/wtm-backend`, `russellli/wtm-web`). With the project's `.env` in place:
 
 ```bash
-docker compose -f docker-compose.app.yml up -d   # then open http://localhost:8080
+docker compose --project-directory . -f deployment/compose/docker-compose.app.yml up -d   # then open http://localhost:8080
 ```
 
 See [docs/technical.md](docs/technical.md#docker-images-ci-and-releases) for what it starts and how releases are made.
