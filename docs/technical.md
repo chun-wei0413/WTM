@@ -338,8 +338,10 @@ More detail, including an experiment that was **not** adopted and why, is in
   and the descriptions can be edited by an administrator.
 - **The same meme often appears more than once** (different screenshots, with and without text). The duplicate check only
   stops pictures that look almost the same. Search shows every copy, so one meme can take several places in the top ten.
-- **Load has not been measured.** The speed of one search (median about 90 ms for one user) is known; how many people
-  can search at the same time is not. The embedding model on the local graphics card is expected to be the limit.
+- **Capacity.** On one personal computer: about 65 searches a second; around 150 people at once feel smooth, 250 still
+  work but each search takes about 1.5 seconds. Overload makes searches slower, not failing. "Pick one for me" is heavy
+  and slows searches down (9 picks a minute move the 95th percentile of a search from 0.1 to 7.9 seconds), because both
+  models share one graphics card. See [LOAD-TEST.zh-TW.md](LOAD-TEST.zh-TW.md) (Traditional Chinese).
 - **Search always returns the nearest templates**, even for an unrelated description; relevant and
   irrelevant distances overlap, so no cut-off is applied.
 - **Sign-in and registration throttling is per instance** (in memory), and the client address is
