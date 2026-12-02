@@ -1,6 +1,7 @@
 import { ErrorNotice } from '../components/ErrorNotice';
 import { MemeTile } from '../Meme/MemeTile';
 import { ResultsHeader } from './ResultsHeader';
+import { PickOpinion } from './PickOpinion';
 import { ShuffleDeck } from './ShuffleDeck';
 import type { Picked } from './searchTypes';
 
@@ -15,11 +16,11 @@ export function PickPanel({ picked, onClear }: { picked: Picked; onClear: () => 
     );
   }
 
-  const result = picked.state === 'ready' ? picked.result : null;
+  const result = picked.state === 'ready' || picked.state === 'explaining' ? picked.result : null;
   return (
     <>
       <ResultsHeader
-        title={<span className="results-label">{picked.state === 'ready' ? '幫你挑好了' : '挑選中'}</span>}
+        title={<span className="results-label">{result ? '幫你挑好了' : '挑選中'}</span>}
         actionLabel="清除 ✕"
         onAction={onClear}
         disabled={picked.state === 'loading'}
@@ -28,7 +29,7 @@ export function PickPanel({ picked, onClear }: { picked: Picked; onClear: () => 
       {picked.state === 'loading' && (
         <div className="status status-working shuffle-status" role="status">
           <ShuffleDeck />
-          <span>正在讀你的處境、從圖庫挑圖…通常要幾秒鐘(很久沒用時,第一次要等久一點)。</span>
+          <span>正在讀你的處境、從圖庫挑圖…</span>
         </div>
       )}
       {picked.state === 'error' && <ErrorNotice error={picked.error} />}
@@ -40,15 +41,14 @@ export function PickPanel({ picked, onClear }: { picked: Picked; onClear: () => 
       )}
 
       {result?.chosen && (
-        <section aria-live="polite">
-          {result.reason === null && <p className="pick-note">目前無法產生說明,先給你最接近的一張。</p>}
+        <section>
           <MemeTile
             key={result.chosen.templateId}
             item={result.chosen}
             index={1}
             lead
             badge="最接近!"
-            reason={result.reason ?? undefined}
+            opinion={<PickOpinion pending={picked.state === 'explaining'} reason={result.reason} />}
           />
           {result.others.length > 0 && (
             <>

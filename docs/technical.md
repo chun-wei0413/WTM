@@ -206,6 +206,8 @@ were checked against the Compose file, but it has **not been run on a cluster** 
 | `POST /api/auth/login` | anyone | Get a bearer token (2 h) |
 | `GET /api/templates/search?q=&limit=` | signed in | Search the library by meaning and keywords (short searches that find something are counted, unless `record=false`) |
 | `POST /api/templates/pick` | signed in | Describe a situation (`{"situation": "..."}`, at most 300 characters): the eight closest memes come back as `chosen` (the closest one), `reason` (a language model's note on why it fits or does not; missing when the model cannot be reached) and `others`. Ten a minute per person |
+| `POST /api/templates/pick/prepare` | signed in | Returns 204 immediately. The backend preloads the configured Ollama models at startup and when the search page requests preparation. Overlapping requests share one load. |
+| `POST /api/templates/pick/stream` | signed in | Same input, ranking and rate limit as pick. The first NDJSON line contains `chosen`, `others` and a null `reason`. When a meme is chosen, a second line supplies `reason` (null if unavailable). |
 | `GET /api/library/random?limit=` | signed in | Published memes in random order |
 | `GET /api/library/hot-searches?limit=` | signed in | The most common searches of the last 7 days |
 | `GET /api/library/{id}/image` | signed in | The original picture of a published meme (download, or drawing on a canvas) |

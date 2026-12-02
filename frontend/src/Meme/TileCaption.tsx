@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { LibraryItem } from '../api/types';
 
 interface Props {
@@ -9,25 +10,19 @@ interface Props {
   /** Words in place of the number, for the meme that was picked. */
   badge?: string;
   /** Why this meme fits, shown as a speech bubble. */
-  reason?: string;
+  opinion?: ReactNode;
   /** Opens the meme large. */
   onOpen: () => void;
 }
 
 /** What sits under the picture in the playful layout: the number, why it fits, the meaning and the tags. */
-export function TileCaption({ item, index, lead, badge, reason, onOpen }: Props) {
+export function TileCaption({ item, index, lead, badge, opinion, onOpen }: Props) {
   return (
     <div className="tile-caption">
       <span className={badge ? 'tile-no tile-no-word' : 'tile-no'} aria-hidden={badge ? undefined : true}>
         {badge ?? String(index).padStart(2, '0')}
       </span>
-      {reason && (
-        <div className="tile-reason">
-          <span className="tile-reason-label">我的看法</span>
-          <p>{reason}</p>
-          <p className="tile-reason-hint">AI 寫的,不一定準</p>
-        </div>
-      )}
+      {opinion}
       {item.meaning && (
         <button type="button" className="tile-meaning-button" onClick={onOpen} title="看完整說明">
           <span className="tile-meaning">{item.meaning}</span>

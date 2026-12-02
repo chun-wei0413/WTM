@@ -41,7 +41,7 @@ describe('usePick', () => {
       call = result.current.pickFor('  同事一直問進度  ');
     });
     expect(result.current.picked).toEqual({ state: 'loading' });
-    expect(pick).toHaveBeenCalledWith('同事一直問進度');
+    expect(pick).toHaveBeenCalledWith('同事一直問進度', expect.any(Function), expect.any(AbortSignal));
 
     await act(async () => {
       waiting.resolve(answer('fits'));
@@ -85,6 +85,17 @@ describe('usePick', () => {
     await act(() => result.current.pickFor('anything'));
 
     expect(result.current.picked).toEqual({ state: 'error', error: failure });
+  });
+
+  it('keeps the selection when the connection drops while explaining', async () => {
+    const selection = { chosen: { templateId: 'a' }, others: [], reason: null };
+    pick.mockImplementation(async (_s, selected) => {
+      selected(selection);
+      throw new Error('disconnected');
+    });
+    const { result } = renderHook(() => usePick());
+    await act(() => result.current.pickFor('有點累'));
+    expect(result.current.picked).toEqual({ state: 'ready', result: selection });
   });
 
   it('goes back to idle when cleared', async () => {

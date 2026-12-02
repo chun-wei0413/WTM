@@ -2074,17 +2074,6 @@ html {
   font-family: var(--body);
   font-size: 0.9rem;
 }
-.search-page .pick-note {
-  display: inline-block;
-  margin: 0 0 1.2rem;
-  padding: 0.2rem 0.85rem;
-  background: var(--yellow);
-  color: #17120d;
-  border: 2px solid #17120d;
-  border-radius: 12px;
-  font-weight: 700;
-  font-size: 0.9rem;
-}
 .search-page .pick-others-title {
   display: inline-block;
   margin: 0 0 1.2rem;
@@ -2108,6 +2097,7 @@ html {
   font-size: 1.9rem;
 }
 .tile-pop .tile-reason {
+  container-type: inline-size;
   position: relative;
   margin-top: 0.7rem;
   padding: 1.1rem 1rem 0.85rem;
@@ -2137,6 +2127,36 @@ html {
   font-size: 1.02rem;
   line-height: 1.65;
 }
+.tile-reason-body {
+  font-size: 1.02rem;
+  line-height: 1.65;
+  min-block-size: 3lh;
+  overflow-wrap: anywhere;
+}
+.reason-skeleton {
+  display: grid;
+  grid-auto-rows: 1lh;
+  align-items: center;
+}
+.reason-skeleton i {
+  height: 0.55em;
+  border-radius: 3px;
+  background: #e4ded5;
+}
+.reason-skeleton i:nth-child(2) { width: 88%; }
+.reason-skeleton i:last-child { width: 56%; }
+@container (max-width: 27rem) {
+  .tile-reason-body { min-block-size: 4lh; }
+}
+@container (max-width: 20rem) {
+  .tile-reason-body { min-block-size: 5lh; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reason-skeleton { animation: reason-pulse 1.5s ease-in-out infinite alternate; }
+  .reason-answer { animation: reason-appear 180ms ease-out; }
+}
+@keyframes reason-pulse { to { opacity: 0.45; } }
+@keyframes reason-appear { from { opacity: 0; } }
 /* with a reason, the description under it steps back */
 .tile-lead .tile-reason ~ .tile-meaning {
   font-family: var(--body);

@@ -49,6 +49,11 @@ class OllamaMemeExplainer implements MemeExplainerPort {
         this.json = json;
     }
 
+    void preload() {
+        client.post().uri("/api/chat").body(Map.of("model", model, "stream", false))
+                .retrieve().toBodilessEntity();
+    }
+
     @Override
     public String explain(String situation, Meme meme) {
         Map<String, Object> body = Map.of(

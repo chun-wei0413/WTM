@@ -1,22 +1,24 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LibraryItem, PickResult } from '../api/types';
+import type { ReactNode } from 'react';
 import { SearchPage } from './SearchPage';
 
-const { random, search, pick, hotSearches } = vi.hoisted(() => ({
+const { random, search, pick, preparePick, hotSearches } = vi.hoisted(() => ({
   random: vi.fn(),
   search: vi.fn(),
   pick: vi.fn(),
+  preparePick: vi.fn(),
   hotSearches: vi.fn(),
 }));
-vi.mock('../api/client', () => ({ api: { search, pick, library: { random, hotSearches } } }));
+vi.mock('../api/client', () => ({ api: { search, pick, preparePick, library: { random, hotSearches } } }));
 // The tiles are not what is tested here, and they need the favorites and sign-in providers.
 vi.mock('../Meme/MemeTile', () => ({
-  MemeTile: ({ item, reason }: { item: LibraryItem; reason?: string }) => (
+  MemeTile: ({ item, opinion }: { item: LibraryItem; opinion?: ReactNode }) => (
     <div data-testid="tile">
       {item.name}
-      {reason && <em>{reason}</em>}
+      {opinion}
     </div>
   ),
 }));
@@ -29,6 +31,7 @@ beforeEach(() => {
   random.mockReset().mockResolvedValue([meme('隨機一張')]);
   search.mockReset().mockResolvedValue([meme('最接近的'), meme('第二近的')]);
   pick.mockReset();
+  preparePick.mockReset().mockResolvedValue(undefined);
   hotSearches.mockReset().mockResolvedValue([]);
 });
 
@@ -39,6 +42,8 @@ describe('SearchPage', () => {
     render(<SearchPage />);
 
     expect(await screen.findByText('隨機一張')).toBeTruthy();
+    expect(preparePick).toHaveBeenCalled();
+    expect(pick).not.toHaveBeenCalled();
     expect(screen.getByText('隨機看看')).toBeTruthy();
     expect(screen.getByRole('button', { name: '黑人問號' })).toBeTruthy();
   });
@@ -90,7 +95,11 @@ describe('SearchPage', () => {
 
   it('switches to picking, sends the situation and shows the chosen meme with its reason', async () => {
     const result: PickResult = { chosen: { ...meme('被選中的'), score: 1 } as never, reason: '因為很貼切', others: [] };
-    pick.mockResolvedValue(result);
+    let finish!: (value: PickResult) => void;
+    pick.mockImplementation((_s, selected) => {
+      selected({ ...result, reason: null });
+      return new Promise<PickResult>(resolve => { finish = resolve; });
+    });
     render(<SearchPage />);
     await screen.findByText('隨機一張');
 
@@ -100,9 +109,16 @@ describe('SearchPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /^幫我挑/ }));
 
     expect(await screen.findByText('被選中的')).toBeTruthy();
+    const opinion = screen.getByText('我的看法').parentElement!;
+    expect(opinion.querySelector('.reason-skeleton')).toBeTruthy();
+    expect(screen.getByText('正在寫推薦理由…')).toBeTruthy();
+    expect(screen.queryByText('挑選中')).toBeNull();
+    await act(async () => finish(result));
     expect(screen.getByText('因為很貼切')).toBeTruthy();
+    expect(screen.getByText('因為很貼切').closest('.tile-reason')).toBe(opinion);
+    expect(opinion.querySelector('.reason-skeleton')).toBeNull();
     expect(screen.getByText('幫你挑好了')).toBeTruthy();
-    expect(pick).toHaveBeenCalledWith('同事一直問進度');
+    expect(pick).toHaveBeenCalledWith('同事一直問進度', expect.any(Function), expect.any(AbortSignal));
 
     fireEvent.click(screen.getByRole('button', { name: /^清除/ }));
     await waitFor(() => expect(screen.getByText(/把處境打在上面的框框裡/)).toBeTruthy());
@@ -120,6 +136,6 @@ describe('SearchPage', () => {
     expect(pick).not.toHaveBeenCalled();
 
     fireEvent.keyDown(box, { key: 'Enter' });
-    await waitFor(() => expect(pick).toHaveBeenCalledWith('今天好累'));
+    await waitFor(() => expect(pick).toHaveBeenCalledWith('今天好累', expect.any(Function), expect.any(AbortSignal)));
   });
 });

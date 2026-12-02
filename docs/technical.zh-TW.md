@@ -199,6 +199,8 @@ docker compose --project-directory . -f deployment/compose/docker-compose.app.ym
 | `POST /api/auth/login` | 任何人 | 取得 Bearer token(2 小時) |
 | `GET /api/templates/search?q=&limit=` | 已登入 | 以語意與關鍵字搜尋圖庫(找得到結果的短搜尋會被計數) |
 | `POST /api/templates/pick` | 已登入 | 描述一個處境(`{"situation": "..."}`,最多 300 字):回傳最接近的八張,`chosen` 是最接近的一張,`reason` 是語言模型說明它適不適合(模型連不上時沒有),其餘放在 `others`。每人每分鐘 10 次 |
+| `POST /api/templates/pick/prepare` | 已登入 | 立即回傳 204。後端啟動及搜尋頁要求準備時，會在背景預載已設定的 Ollama 模型，同時抵達的請求共用同一次載入。 |
+| `POST /api/templates/pick/stream` | 已登入 | 輸入、排名與頻率限制同挑圖 API。第一行 NDJSON 先傳回 `chosen`、`others` 及值為 null 的 `reason`。有首選圖時，第二行才傳回推薦理由 `reason`，產生失敗時為 null。 |
 | `GET /api/library/random?limit=` | 已登入 | 隨機取得已發佈的梗圖 |
 | `GET /api/library/hot-searches?limit=` | 已登入 | 最近 7 天最常被搜尋的詞 |
 | `GET /api/library/{id}/image` | 已登入 | 已發佈梗圖的原圖(下載,或拿來畫在 canvas 上) |

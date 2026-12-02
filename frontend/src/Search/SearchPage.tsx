@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { api } from '../api/client';
 import { PickPanel } from './PickPanel';
 import { SearchForm } from './SearchForm';
 import { SearchResults } from './SearchResults';
@@ -17,6 +18,16 @@ export function SearchPage() {
 
   const picking = mode === 'pick';
   const busy = picking ? picked.state === 'loading' : load.state === 'loading';
+
+  useEffect(() => {
+    // Also covers returning to a tab after the server has let the models go idle.
+    function prepare() {
+      if (document.visibilityState === 'visible') void api.preparePick().catch(() => {});
+    }
+    prepare();
+    document.addEventListener('visibilitychange', prepare);
+    return () => document.removeEventListener('visibilitychange', prepare);
+  }, [picking]);
 
   function submit() {
     void (picking ? pickFor(situation) : search(text));

@@ -91,11 +91,10 @@ describe('MemeTile in the playful layout', () => {
   });
 
   it('shows more tags for the lead, words instead of the number for a pick, and the reason', () => {
-    render(<MemeTile item={meme()} index={1} lead badge="最接近!" reason="it fits" />);
+    render(<MemeTile item={meme()} index={1} lead badge="最接近!" opinion={<p>it fits</p>} />);
 
     expect(screen.getByText('最接近!')).toBeTruthy();
     expect(screen.getByText('it fits')).toBeTruthy();
-    expect(screen.getByText('AI 寫的,不一定準')).toBeTruthy();
     expect(screen.getAllByRole('listitem')).toHaveLength(8);
   });
 });

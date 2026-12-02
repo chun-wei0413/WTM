@@ -11,6 +11,7 @@ import com.wtm.shared.TooManyRequestsException;
 import com.wtm.shared.port.LlmUnavailableException;
 import java.time.Duration;
 import java.util.List;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -45,7 +46,7 @@ public class PickMemeService implements PickMemeUseCase {
      * @throws TooManyRequestsException when this person has asked too often in the last minute
      */
     @Override
-    public PickResult handle(Input input) {
+    public PickResult handle(Input input, Consumer<PickResult> onSelection) {
         String userKey = input.userKey();
         String situation = input.situation();
         String text = situation == null ? "" : situation.strip();
@@ -62,10 +63,14 @@ public class PickMemeService implements PickMemeUseCase {
 
         List<SearchResult> found = search.handle(new SearchTemplatesUseCase.Input(text, CANDIDATES));
         if (found.isEmpty()) {
-            return PickResult.nothing();
+            PickResult empty = PickResult.nothing();
+            onSelection.accept(empty);
+            return empty;
         }
 
         SearchResult closest = found.get(0);
+        List<SearchResult> others = List.copyOf(found.subList(1, found.size()));
+        onSelection.accept(new PickResult(closest, null, others));
         String reason = null;
         try {
             String said = explainer.explain(text, meme(closest));
@@ -73,7 +78,7 @@ public class PickMemeService implements PickMemeUseCase {
         } catch (LlmUnavailableException e) {
             log.warn("Could not ask the model for a reason, offering the closest result without one: {}", e.getMessage());
         }
-        return new PickResult(closest, reason, List.copyOf(found.subList(1, found.size())));
+        return new PickResult(closest, reason, others);
     }
 
     private static Meme meme(SearchResult r) {

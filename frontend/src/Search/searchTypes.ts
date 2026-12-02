@@ -6,11 +6,12 @@ export type Load =
   | { state: 'error'; error: unknown }
   | { state: 'ready'; items: LibraryItem[] };
 
-/** "search" lists the closest memes; "pick" lets the model choose one and say why. */
+/** Both modes use the search ranking. Pick also explains the closest match. */
 export type Mode = 'search' | 'pick';
 
 export type Picked =
   | { state: 'idle' }
   | { state: 'loading' }
   | { state: 'error'; error: unknown }
+  | { state: 'explaining'; result: PickResult }
   | { state: 'ready'; result: PickResult };

@@ -56,14 +56,29 @@ describe('requests', () => {
   });
 
   it('sends the situation to be picked for in the body, not in the URL', async () => {
-    respond({ chosen: null, reason: null, others: [] });
+    respond('{"chosen":null,"reason":null,"others":[]}\n');
 
-    const result = await api.pick('朋友一直說我 over react');
+    const result = await api.pick('朋友一直說我 over react', vi.fn());
 
-    expect(calls[0]?.url).toBe('/api/templates/pick');
+    expect(calls[0]?.url).toBe('/api/templates/pick/stream');
     expect(calls[0]?.init.method).toBe('POST');
     expect(JSON.parse(String(calls[0]?.init.body))).toEqual({ situation: '朋友一直說我 over react' });
     expect(result).toEqual({ chosen: null, reason: null, others: [] });
+  });
+
+  it('publishes the ranking across split UTF-8 chunks before the reason arrives', async () => {
+    const selection = { chosen: { name: '貼切' }, reason: null, others: [] };
+    const bytes = new TextEncoder().encode(JSON.stringify(selection) + '\n');
+    let stream!: ReadableStreamDefaultController<Uint8Array>;
+    const body = new ReadableStream<Uint8Array>({ start(controller) { stream = controller; } });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body)));
+    const selected = vi.fn();
+    const done = api.pick('情境', selected);
+    for (const byte of bytes) stream.enqueue(Uint8Array.of(byte));
+    await vi.waitFor(() => expect(selected).toHaveBeenCalledWith(selection));
+    stream.enqueue(new TextEncoder().encode('{"reason":"原因"}\n'));
+    stream.close();
+    expect(await done).toEqual({ ...selection, reason: '原因' });
   });
 
   it('sends an upload as multipart form data and leaves the content type to the browser', async () => {

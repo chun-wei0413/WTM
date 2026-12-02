@@ -32,6 +32,11 @@ class OllamaEmbeddingAdapter implements EmbeddingPort {
         this.dimension = properties.dimension();
     }
 
+    void preload() {
+        client.post().uri("/api/embed").body(Map.of("model", model, "input", ""))
+                .retrieve().toBodilessEntity();
+    }
+
     @Override
     public float[] embed(String text) {
         try {

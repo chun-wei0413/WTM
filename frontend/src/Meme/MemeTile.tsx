@@ -19,14 +19,14 @@ interface Props {
   /** With `index`: words in place of the number, for the meme that was picked. */
   badge?: string;
   /** With `index`: why this meme fits, shown as a speech bubble above its description. */
-  reason?: string;
+  opinion?: ReactNode;
 }
 
 /**
  * One meme: the picture, the two things people do with it (download, favorite), and the rest behind "詳情".
  * Clicking the picture or its description opens it large, with the description in full.
  */
-export function MemeTile({ item, children, index, lead, badge, reason }: Props) {
+export function MemeTile({ item, children, index, lead, badge, opinion }: Props) {
   const pop = index !== undefined;
   const { favorite, downloading, starring, error, download, toggleFavorite } = useTileActions(item);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -58,7 +58,7 @@ export function MemeTile({ item, children, index, lead, badge, reason }: Props) 
         />
       </button>
       {pop && (
-        <TileCaption item={item} index={index} lead={lead} badge={badge} reason={reason} onOpen={() => setViewing(true)} />
+        <TileCaption item={item} index={index} lead={lead} badge={badge} opinion={opinion} onOpen={() => setViewing(true)} />
       )}
       <div className="tile-bar">
         {actions}

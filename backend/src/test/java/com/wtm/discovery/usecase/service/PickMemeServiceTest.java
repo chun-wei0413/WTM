@@ -72,7 +72,12 @@ class PickMemeServiceTest {
         libraryFinds(first, second, third);
         when(explainer.explain(anyString(), any())).thenReturn("  because it fits  ");
 
-        PickResult result = handler.handle(new PickMemeUseCase.Input("user-1", "my friend says I overreact"));
+        PickResult result = handler.handle(new PickMemeUseCase.Input("user-1", "my friend says I overreact"), selection -> {
+            verify(explainer, never()).explain(anyString(), any());
+            assertThat(selection.reason()).isNull();
+            assertThat(selection.chosen().templateId()).isEqualTo(first);
+            assertThat(selection.others()).extracting(SearchResult::templateId).containsExactly(second, third);
+        });
 
         assertThat(result.chosen().templateId()).isEqualTo(first);
         assertThat(result.reason()).isEqualTo("because it fits");

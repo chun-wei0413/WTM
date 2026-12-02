@@ -27,6 +27,7 @@ export function configureAuth(hooks: AuthHooks): void {
 }
 
 interface RequestOptions {
+  signal?: AbortSignal;
   json?: unknown;
   form?: FormData;
   /** False for calls made before signing in, where a 401 means "wrong password", not "session over". */
@@ -49,7 +50,7 @@ export async function send(method: string, path: string, options: RequestOptions
 
   let response: Response;
   try {
-    response = await fetch(path, { method, headers, body });
+    response = await fetch(path, { method, headers, body, signal: options.signal });
   } catch {
     throw new ApiError(0, 'Could not reach the server');
   }

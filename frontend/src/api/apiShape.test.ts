@@ -30,6 +30,7 @@ const EXPECTED = [
   'library.random',
   'login',
   'pick',
+  'preparePick',
   'register',
   'reports.submit',
   'search',
