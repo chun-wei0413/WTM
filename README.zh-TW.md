@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/images/logo.svg" alt="Where&#39;s That Meme? (WTM)" width="420"></p>
+![Where's That Meme? (WTM)](./docs/images/wtm-logo.svg)
 
 [English](README.md) · **繁體中文**
 
@@ -28,7 +28,7 @@ WTM 有三個功能,各有一個頁面。
 
 適合的梗圖就出現了:
 
-<p align="center"><img src="docs/images/confused-nick-young.jpeg" alt="一個笑著卻一臉困惑的男人,周圍飄著問號" width="300"></p>
+![一個笑著卻一臉困惑的男人，周圍飄著問號](./docs/images/confused-nick-young.jpeg)
 
 你也可以直接描述**這張圖本身**,就像在跟朋友說「那個…你知道的啦」:講它的長相,或是大家都怎麼叫它。
 下面任何一種說法,都找得到同一張梗圖:

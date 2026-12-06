@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 132 138" role="img" aria-label="WTM">
-  <title>WTM</title>
-  <path d="M12 0h96a12 12 0 0 1 12 12v68a12 12 0 0 1-12 12H56l-26 26V92H12A12 12 0 0 1 0 80V12A12 12 0 0 1 12 0z" fill="#ffd23f" stroke="#1f1f1f" stroke-width="5" stroke-linejoin="round"/>
-  <circle cx="42" cy="40" r="6" fill="#1f1f1f"/>
-  <circle cx="78" cy="40" r="6" fill="#1f1f1f"/>
-  <path d="M38 62q22 18 44 0" fill="none" stroke="#1f1f1f" stroke-width="5" stroke-linecap="round"/>
-  <text x="96" y="22" font-family="Arial, sans-serif" font-size="26" font-weight="700" fill="#e63946" transform="rotate(12 96 22)">?</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="mark-title">
+  <title id="mark-title">WTM</title>
+  <g stroke="#17120d" stroke-width="6" stroke-linejoin="round">
+    <rect x="24" y="17" width="90" height="74" rx="15" fill="#ff6b9d" transform="rotate(11 69 54)"/>
+    <path d="M26 27h66a15 15 0 0 1 15 15v35a15 15 0 0 1-15 15H61l-18 18V92H26a15 15 0 0 1-15-15V42a15 15 0 0 1 15-15z" fill="#ffd23f"/>
+    <path d="M51 47 34 63l17 15v-9h12c11 0 19 4 25 12-1-18-11-27-25-27H51z" fill="#17120d" stroke-width="3"/>
+  </g>
 </svg>

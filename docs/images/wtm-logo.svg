@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="128" viewBox="0 0 472 144" role="img" aria-labelledby="logo-title">
+  <title id="logo-title">WTM — Where’s That Meme?</title>
+  <style>
+    .wordmark, .caption { fill: #17120d; }
+    .wordmark { stroke: #17120d; }
+    @media (prefers-color-scheme: dark) {
+      .wordmark, .caption { fill: #fff4d9; }
+      .wordmark { stroke: #fff4d9; }
+    }
+  </style>
+  <g transform="translate(5 8)" stroke="#17120d" stroke-width="6" stroke-linejoin="round">
+    <rect x="24" y="17" width="90" height="74" rx="15" fill="#ff6b9d" transform="rotate(11 69 54)"/>
+    <path d="M26 27h66a15 15 0 0 1 15 15v35a15 15 0 0 1-15 15H61l-18 18V92H26a15 15 0 0 1-15-15V42a15 15 0 0 1 15-15z" fill="#ffd23f"/>
+    <path d="M51 47 34 63l17 15v-9h12c11 0 19 4 25 12-1-18-11-27-25-27H51z" fill="#17120d" stroke-width="3"/>
+  </g>
+  <g class="wordmark" transform="translate(157 31)" stroke-width="2.25" stroke-linejoin="round">
+    <path d="M0 0h18l10 44L43 10h13l15 34L81 0h18L81 63H65L49 32 34 63H18z"/>
+    <path d="M109 0h85v16h-33v47h-19V16h-33z"/>
+    <path d="M208 63V0h19l24 29 24-29h19v63h-19V27l-24 28-24-28v36z"/>
+  </g>
+  <text class="caption" x="158" y="121" font-family="system-ui, sans-serif" font-size="17" font-weight="650" letter-spacing="1.5">WHERE’S THAT MEME?</text>
+</svg>
