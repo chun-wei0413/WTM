@@ -9,6 +9,7 @@ const SOURCE_TYPE_LABELS: Record<string, string> = {
   UPLOAD: '手動上傳',
   URL: '貼上網址',
   INBOX: '收件匣資料夾',
+  ANNOTATED: '批次標註',
 };
 
 export function sourceTypeLabel(sourceType: string | null): string | null {

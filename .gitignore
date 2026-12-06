@@ -51,6 +51,7 @@ deployment/kubernetes/*secret*.yml
 wtm-data/
 /data/
 /inbox/
+/.wtm-annotations/
 *.dump
 *.sql.gz
 *.bak

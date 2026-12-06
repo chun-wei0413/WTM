@@ -128,6 +128,57 @@ class LibraryApiTest extends IntegrationTestBase {
         mvc.perform(get("/api/admin/collection/status")).andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void importsExistingAnnotationsWithoutTaggingAndUsesNormalApproval() throws Exception {
+        String admin = adminToken();
+        BufferedImage bands = new BufferedImage(280, 280, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = bands.createGraphics();
+        graphics.setColor(Color.WHITE);
+        for (int index = 0; index < 7; index++) {
+            graphics.fillRect(index * 40, 0, 20, 280);
+        }
+        graphics.dispose();
+        var original = new MockMultipartFile("file", "bands.png", "image/png", png(bands));
+        String preflight = "/api/admin/collection/preflight";
+        mvc.perform(multipart(preflight).file(original)).andExpect(status().isUnauthorized());
+        mvc.perform(multipart(preflight).file(original).header("Authorization", bearer(ordinaryUserToken())))
+                .andExpect(status().isForbidden());
+        var eligible = mvc.perform(multipart(preflight).file(original).header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(json.readTree(eligible.getResponse().getContentAsString()).get("status").asText())
+                .isEqualTo("ELIGIBLE");
+        var annotation = new MockMultipartFile("annotation", "annotation.json", MediaType.APPLICATION_JSON_VALUE,
+                json.writeValueAsBytes(Map.of("title", "直線等待", "pageUrl", "https://example.org/meme",
+                        "reference", Map.of("text", "七道白線", "url", "https://example.org/source"),
+                        "profile", Map.of("meaning", "等候的反應", "usageExamples", List.of("排隊買飲料")))));
+        String path = "/api/admin/collection/annotated";
+        mvc.perform(multipart(path).file(original).file(annotation).header("Authorization", bearer(ordinaryUserToken())))
+                .andExpect(status().isForbidden());
+        var result = mvc.perform(multipart(path).file(original).file(annotation).header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andReturn();
+        JsonNode imported = json.readTree(result.getResponse().getContentAsString());
+        assertThat(imported.get("status").asText()).isEqualTo("IMPORTED");
+        String id = imported.get("templateId").asText();
+        var checkedAgain = mvc.perform(multipart(preflight).file(original).header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andReturn();
+        JsonNode duplicateImage = json.readTree(checkedAgain.getResponse().getContentAsString());
+        assertThat(duplicateImage.get("status").asText()).isEqualTo("DUPLICATE");
+        assertThat(duplicateImage.get("templateId").asText()).isEqualTo(id);
+        assertThat(template(admin, id).get("status").asText()).isEqualTo("DRAFT");
+        assertThat(template(admin, id).get("profile").get("meaning").asText()).isEqualTo("等候的反應");
+        assertThat(jdbc.queryForMap("SELECT source_page_url, reference_text FROM meme_template WHERE id = ?::uuid", id))
+                .containsEntry("source_page_url", "https://example.org/meme").containsEntry("reference_text", "七道白線");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM template_tagging WHERE template_id = ?::uuid", Integer.class, id))
+                .isZero();
+
+        var duplicate = mvc.perform(multipart(path).file(original).file(annotation).header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(json.readTree(duplicate.getResponse().getContentAsString()).get("status").asText()).isEqualTo("DUPLICATE");
+        mvc.perform(post("/api/admin/templates/" + id + "/approve").header("Authorization", bearer(admin)))
+                .andExpect(status().isNoContent());
+        assertThat(template(admin, id).get("status").asText()).isEqualTo("APPROVED");
+    }
+
     // -- helpers ------------------------------------------------------------
 
     private static List<String> statuses(JsonNode results) {

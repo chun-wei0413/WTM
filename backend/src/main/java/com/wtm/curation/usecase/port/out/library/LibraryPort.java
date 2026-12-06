@@ -27,6 +27,9 @@ public interface LibraryPort {
      */
     void add(MemeTemplate template, Origin origin);
 
+    /** Saves a draft with an existing profile and its origin, without enqueuing tagging. */
+    void addAnnotated(MemeTemplate template, Origin origin);
+
     /** What the source said the meme is, when it said anything. */
     Optional<Reference> findReference(UUID templateId);
 

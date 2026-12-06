@@ -43,6 +43,16 @@ class JdbcLibraryAdapter implements LibraryPort {
     @Override
     @Transactional
     public void add(MemeTemplate template, Origin origin) {
+        save(template, origin, true);
+    }
+
+    @Override
+    @Transactional
+    public void addAnnotated(MemeTemplate template, Origin origin) {
+        save(template, origin, false);
+    }
+
+    private void save(MemeTemplate template, Origin origin, boolean enqueueTagging) {
         Reference reference = origin.reference();
         try {
             templates.save(template);
@@ -58,9 +68,11 @@ class JdbcLibraryAdapter implements LibraryPort {
                             reference == null ? null : reference.url(), reference == null ? null : reference.license(),
                             template.id().value()))
                     .update();
-            jdbc.sql("INSERT INTO template_tagging (template_id, status) VALUES (?, 'PENDING')")
-                    .param(template.id().value())
-                    .update();
+            if (enqueueTagging) {
+                jdbc.sql("INSERT INTO template_tagging (template_id, status) VALUES (?, 'PENDING')")
+                        .param(template.id().value())
+                        .update();
+            }
         } catch (DuplicateKeyException e) {
             throw new DuplicateImageException();
         }

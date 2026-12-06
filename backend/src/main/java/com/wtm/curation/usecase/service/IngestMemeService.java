@@ -12,6 +12,7 @@ import com.wtm.curation.usecase.port.out.image.ImageFingerprintPort.Fingerprint;
 import com.wtm.curation.usecase.port.out.image.ImageInspectorPort;
 import com.wtm.curation.usecase.port.out.image.ImageInspectorPort.InspectedImage;
 import com.wtm.curation.usecase.port.out.library.LibraryPort;
+import com.wtm.shared.MemeProfile;
 import com.wtm.shared.TemplateId;
 import com.wtm.shared.port.ObjectStoragePort;
 import java.util.Optional;
@@ -49,21 +50,57 @@ public class IngestMemeService implements IngestMemeUseCase {
 
     @Override
     public IngestOutcome handle(Input input) {
+        return ingest(input, null);
+    }
+
+    @Override
+    public IngestOutcome handleAnnotated(Input input, MemeProfile profile) {
+        if (!profile.isComplete() || profile.usageExamples().stream().noneMatch(example -> !example.isBlank())) {
+            return IngestOutcome.rejected("An annotated picture needs a meaning and at least one usage example");
+        }
+        return ingest(input, profile);
+    }
+
+    @Override
+    public Preflight preflight(byte[] image) {
+        try {
+            return findDuplicate(check(image))
+                    .map(id -> new Preflight(Preflight.Status.DUPLICATE, id, "Already in the library"))
+                    .orElseGet(() -> new Preflight(Preflight.Status.ELIGIBLE, null, null));
+        } catch (UnsupportedImageException e) {
+            return new Preflight(Preflight.Status.REJECTED, null, e.getMessage());
+        }
+    }
+
+    private record Candidate(InspectedImage info, Fingerprint fingerprint) {}
+
+    private Candidate check(byte[] image) {
+        InspectedImage info = inspector.inspect(image);
+        if (info.width() < MIN_SIDE || info.height() < MIN_SIDE) {
+            throw new UnsupportedImageException("The picture is too small (" + info.width() + "×" + info.height() + ")");
+        }
+        return new Candidate(info, fingerprints.of(image));
+    }
+
+    private Optional<UUID> findDuplicate(Candidate candidate) {
+        Fingerprint hash = candidate.fingerprint();
+        return library.findDuplicate(hash.sha256(), hash.perceptualHash(), MAX_HASH_DISTANCE);
+    }
+
+    private IngestOutcome ingest(Input input, MemeProfile profile) {
         byte[] image = input.image();
         String suggestedName = input.suggestedName();
         Origin origin = input.origin();
-        InspectedImage info;
+        Candidate candidate;
         try {
-            info = inspector.inspect(image);
+            candidate = check(image);
         } catch (UnsupportedImageException e) {
             return IngestOutcome.rejected(e.getMessage());
         }
-        if (info.width() < MIN_SIDE || info.height() < MIN_SIDE) {
-            return IngestOutcome.rejected("The picture is too small (" + info.width() + "×" + info.height() + ")");
-        }
 
-        Fingerprint fingerprint = fingerprints.of(image);
-        Optional<UUID> existing = library.findDuplicate(fingerprint.sha256(), fingerprint.perceptualHash(), MAX_HASH_DISTANCE);
+        InspectedImage info = candidate.info();
+        Fingerprint fingerprint = candidate.fingerprint();
+        Optional<UUID> existing = findDuplicate(candidate);
         if (existing.isPresent()) {
             return IngestOutcome.duplicate(existing.get());
         }
@@ -72,10 +109,17 @@ public class IngestMemeService implements IngestMemeUseCase {
         String key = "library/" + id.value() + "." + info.extension();
         MemeTemplate draft = MemeTemplate.draft(id, nameFor(suggestedName), new ImageInfo(key, info.width(),
                 info.height(), fingerprint.sha256(), fingerprint.perceptualHash()));
+        if (profile != null) {
+            draft.reviseProfile(profile);
+        }
 
         storage.put(key, image, info.contentType());
         try {
-            library.add(draft, origin);
+            if (profile == null) {
+                library.add(draft, origin);
+            } else {
+                library.addAnnotated(draft, origin);
+            }
         } catch (DuplicateImageException e) {
             deleteQuietly(key, e);
             return IngestOutcome.duplicate(library.findDuplicate(fingerprint.sha256(), fingerprint.perceptualHash(), 0)

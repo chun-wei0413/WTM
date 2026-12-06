@@ -19,6 +19,7 @@ import com.wtm.curation.entity.TemplateStatus;
 import com.wtm.curation.usecase.port.in.DuplicateImageException;
 import com.wtm.curation.usecase.port.in.UnsupportedImageException;
 import com.wtm.curation.usecase.port.in.command.IngestMemeUseCase;
+import com.wtm.curation.usecase.port.in.command.IngestMemeUseCase.Preflight;
 import com.wtm.curation.usecase.port.in.command.IngestOutcome;
 import com.wtm.curation.usecase.port.in.command.IngestOutcome.Status;
 import com.wtm.curation.usecase.port.out.image.ImageFingerprintPort;
@@ -26,7 +27,9 @@ import com.wtm.curation.usecase.port.out.image.ImageFingerprintPort.Fingerprint;
 import com.wtm.curation.usecase.port.out.image.ImageInspectorPort;
 import com.wtm.curation.usecase.port.out.image.ImageInspectorPort.InspectedImage;
 import com.wtm.curation.usecase.port.out.library.LibraryPort;
+import com.wtm.shared.MemeProfile;
 import com.wtm.shared.port.ObjectStoragePort;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -71,6 +74,29 @@ class IngestMemeServiceTest {
     }
 
     @Test
+    void savesAnExistingAnnotationAsADraftWithoutRequestingTagging() {
+        MemeProfile profile = new MemeProfile("等很久的反應", List.of("公車一直沒來"), List.of("無奈"), List.of());
+
+        IngestOutcome outcome = handler.handleAnnotated(new IngestMemeUseCase.Input(image, "等一下", origin), profile);
+
+        ArgumentCaptor<MemeTemplate> saved = ArgumentCaptor.forClass(MemeTemplate.class);
+        verify(library).addAnnotated(saved.capture(), eq(origin));
+        verify(library, never()).add(any(), any());
+        assertThat(outcome.status()).isEqualTo(Status.IMPORTED);
+        assertThat(saved.getValue().status()).isEqualTo(TemplateStatus.DRAFT);
+        assertThat(saved.getValue().profile()).isEqualTo(profile);
+    }
+
+    @Test
+    void rejectsAnIncompleteAnnotationBeforeWritingTheImage() {
+        IngestOutcome outcome = handler.handleAnnotated(new IngestMemeUseCase.Input(image, "draft", origin),
+                MemeProfile.empty());
+
+        assertThat(outcome.status()).isEqualTo(Status.REJECTED);
+        verify(storage, never()).put(anyString(), any(), anyString());
+    }
+
+    @Test
     void aPictureTheLibraryAlreadyHasIsNotAddedAgain() {
         UUID existing = UUID.randomUUID();
         when(library.findDuplicate(eq("abc123"), eq(42L), anyInt())).thenReturn(Optional.of(existing));
@@ -81,6 +107,21 @@ class IngestMemeServiceTest {
         assertThat(outcome.templateId()).isEqualTo(existing);
         verify(storage, never()).put(anyString(), any(), anyString());
         verify(library, never()).add(any(), any());
+    }
+
+    @Test
+    void preflightUsesTheIngestDuplicateThresholdWithoutWritingAnything() {
+        assertThat(handler.preflight(image).status()).isEqualTo(Preflight.Status.ELIGIBLE);
+        UUID existing = UUID.randomUUID();
+        when(library.findDuplicate(fingerprint.sha256(), fingerprint.perceptualHash(), 4))
+                .thenReturn(Optional.of(existing));
+        assertThat(handler.preflight(image))
+                .isEqualTo(new Preflight(Preflight.Status.DUPLICATE, existing, "Already in the library"));
+        when(inspector.inspect(image)).thenReturn(new InspectedImage(99, 100, "png", "image/png"));
+        assertThat(handler.preflight(image).status()).isEqualTo(Preflight.Status.REJECTED);
+        verify(storage, never()).put(anyString(), any(), anyString());
+        verify(library, never()).add(any(), any());
+        verify(library, never()).addAnnotated(any(), any());
     }
 
     @Test
