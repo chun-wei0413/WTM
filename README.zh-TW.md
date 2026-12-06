@@ -54,23 +54,30 @@ WTM 會先找出最接近的八張,把最接近的一張交給你,並附上語�
 
 ## 把梗圖放進圖庫
 
-圖庫由管理員負責補充:選擇圖片或整個資料夾,或貼上網址,由你一張一張決定要放什麼(曾經做過從其他網站大量收集,後來拿掉了,見決策 24)。
-每張新圖都會由視覺模型看過,寫下它的意思、使用時機與圖中的文字。內容相同或幾乎一樣的圖只會收一次,
-而且每張圖都記著它的來源。
+WTM 支援從單張圖片、資料夾或圖片網址匯入梗圖。系統保留來源，並辨識內容相同或相近的圖片。
+一般匯入流程會用已設定的視覺模型整理梗圖的意思、使用時機與圖中文字。
 
 有人回報某張梗圖時,影像模型會帶著他的意見把圖重新看一遍,管理員可以並排看到兩邊
 (「用戶報告:…;修改建議:…」),再決定採用或忽略。
 
 ## 架構
 
-一次搜尋會做兩種排名:PostgreSQL 裡的向量檢索(`bge-m3` 嵌入加 pgvector),與應用程式內建的關鍵字檢索(Apache Lucene 的 BM25),
-再把兩份分數加權合併。在背景裡,視覺模型(`qwen2.5vl`)會為每張新圖寫下描述,
-同步程式則讓搜尋索引跟上圖庫的內容。圖片檔案本身存放在 S3 相容的物件儲存(RustFS),不是每次都去原網站載入。
+語意搜尋使用 BGE‑M3 產生向量，依餘弦距離找相近的梗圖。關鍵字搜尋使用 BM25。
+WTM 以 Convex Fusion 合併兩路結果。原圖存放在 S3 相容的物件儲存。
 
-[![WTM 檢索架構:查詢流程與建索引流程](docs/images/search-architecture.drawio.png)](docs/images/search-architecture.drawio.png)
+[![WTM 梗圖搜尋與建索引流程](docs/images/search-architecture.drawio.png)](docs/images/search-architecture.drawio.png)
 
-*點圖可看原始大小。可編輯的原始檔是 [search-architecture.drawio](docs/images/search-architecture.drawio)(用 draw.io 開啟)。
-每個選擇背後的理由寫在 [docs/DECISIONS.md](docs/DECISIONS.md)(英文)。*
+[可編輯流程圖](docs/images/search-architecture.drawio) · [英文流程圖](docs/images/search-architecture.en.drawio.png)
+
+### 批次梗圖標註
+
+GPT‑6.2 Sol 在一次呼叫中寫初稿並列出查證問題，再另開一次 Sol 呼叫，只提供原圖、相關來源和問題。
+Sol 用查證回答修正初稿。整份標註經獨立驗收後，可以批次發布到搜尋索引。
+找到可用的新證據時，系統會針對疑點再查一次。仍無法確認的項目暫緩收錄並交人工處理。
+
+CoVe 是產生初稿、規劃查證、執行查證和修訂回答的四步方法。2-Step 是其中一種做法，
+將規劃和作答分開，讓作答時只看到查證題目。WTM 將這個做法用於批次標註。
+[CoVe 論文，Findings of ACL 2024](https://aclanthology.org/2024.findings-acl.212/) · [WTM 設計細節](docs/technical.zh-TW.md#批次梗圖標註與建索引) · [批次工具用法](docs/annotation-batch.md)
 
 ## 真的要用之前
 

@@ -59,27 +59,32 @@ you make stays with you.
 
 ## Adding memes to the library
 
-The library is filled by the administrator, one choice at a time: choose pictures or a folder, or paste an address.
-(Collecting in bulk from other websites was tried and taken out again, see decision 24.) A vision model looks at every
-new picture and writes what it means, when to use it, and the text in it. Identical and near-identical pictures are
-collected only once, and each picture keeps a note of where it came from.
+WTM accepts individual images, folders, and image URLs. It keeps source information and deduplicates identical and
+near-identical pictures. The standard import flow uses a configured vision model to describe the meme, its uses, and
+the text in the image.
 
 When someone reports a meme, the vision model looks at the picture again, with their complaint in hand, and the
 administrator sees both side by side ("user report: ...; suggested change: ...") to adopt or dismiss.
 
 ## Architecture
 
-A search runs two rankings, a vector search in PostgreSQL (`bge-m3` embeddings with pgvector) and a keyword search
-(BM25 with Apache Lucene, kept in the application), and merges them by a weighted sum of their scores. In the background, a vision model
-(`qwen2.5vl`) describes every new picture and a sync job keeps the search index in line with the library.
-The picture files themselves are stored in S3-compatible object storage (RustFS), not fetched from their original sites.
+Semantic search uses BGE-M3 embeddings and cosine distance. Keyword search uses BM25. WTM combines their rankings
+with Convex Fusion. The image files are stored in S3-compatible object storage.
 
-[![WTM search architecture: the query flow and the indexing flow](docs/images/search-architecture.en.drawio.png)](docs/images/search-architecture.en.drawio.png)
+[![WTM Meme Search and Indexing Workflow](docs/images/search-architecture.en.drawio.png)](docs/images/search-architecture.en.drawio.png)
 
-*Click the diagram to see it at full size. The editable source is
-[search-architecture.en.drawio](docs/images/search-architecture.en.drawio) (open it with draw.io); the
-[Traditional Chinese version](docs/images/search-architecture.drawio.png) is kept next to it. The reasons behind each
-choice are in [docs/DECISIONS.md](docs/DECISIONS.md).*
+[Editable flowchart](docs/images/search-architecture.en.drawio) · [Traditional Chinese flowchart](docs/images/search-architecture.drawio.png)
+
+### Batch meme annotation
+
+GPT‑6.2 Sol drafts the annotation and plans verification in one
+call. A fresh Sol call receives only the original image, relevant sources, and questions. Sol uses the answers to
+revise the draft. The complete annotation must pass verification before it enters the search index. New evidence
+allows one targeted recheck. Cases that still cannot be confirmed go to manual review.
+
+CoVe is the four-stage method for drafting, planning verification, answering verification questions, and revising the
+answer. Its 2-Step variant uses separate calls for planning and answering, keeping the draft out of the answering
+call. WTM uses this separation for batch annotation. [CoVe, Findings of ACL 2024](https://aclanthology.org/2024.findings-acl.212/) · [WTM design details](docs/technical.md#batch-meme-annotation-and-indexing) · [Batch runner instructions](docs/annotation-batch.md)
 
 ## Before you run it for real
 

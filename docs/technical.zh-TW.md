@@ -61,6 +61,33 @@ flowchart TB
 一個 context 只能經由另一個 context 的用例與 `shared` 使用它,同一個測試也會檢查這件事。
 用到的詞彙在 [GLOSSARY.md](GLOSSARY.md)(英文)。
 
+### 批次梗圖標註與建索引
+
+每筆查詢透過語意與關鍵字兩路檢索同一批已核准的梗圖資料。建索引流程從取得原圖與來源資料開始，經過批次標註與核准，再把可搜尋的梗圖資料寫入索引。[WTM 梗圖搜尋與建索引流程](images/search-architecture.drawio.png)
+
+- **語意檢索**使用 Ollama 的 BGE-M3，將查詢與梗圖標註轉成向量，再依餘弦距離找相近的梗圖。
+- **關鍵字檢索**使用 BM25。
+- **融合排序**使用 Convex Fusion。先將每一路的候選分數各自正規化到 0–1，再加權相加。預設權重為語意 70%、關鍵字 30%。
+
+流程圖先交代使用者找圖的情境，再呈現搜尋如何讀取索引，以及建索引如何把核准的標註寫入同一份索引。[arc42 執行視圖](https://docs.arc42.org/section-6/) · [Google Search 的三個階段](https://developers.google.com/search/docs/fundamentals/how-search-works#introducing-the-three-stages-of-google-search)
+
+批次標註採用 Woodpecker 的做法，先將描述拆成問題，再依圖片觀察修訂。查證採用 Chain-of-Verification 的 Two-Step 變體，分開規劃與回答，避免查證模型看到初稿。兩篇研究分別在視覺幻覺與文字任務上驗證方法，WTM 的梗圖標註準確率尚待實際量測。[Woodpecker](https://doi.org/10.1007/s11432-024-4251-x) · [Chain-of-Verification（Findings of ACL 2024）](https://aclanthology.org/2024.findings-acl.212/)
+
+CoVe 的 2-Step 變體將規劃及作答拆成兩次獨立呼叫。規劃時讀初稿，作答時只提供查證問題。Lai 與 Huang 在 2026 年的多模態研究中測試了相近的設計。在非典型影像搭配錯誤文字的子集上，GPT‑5.1 使用兩次呼叫，讓第一輪看圖時看不到錯誤文字，正確率從 63.7% 提升到 84.2%。這項結果支持將初步看圖與後續比對分開，WTM 使用 Sol 標註梗圖的成效仍待量測。[CoVe 論文第 3 節](https://aclanthology.org/2024.findings-acl.212.pdf#page=2) · [Lai 與 Huang，Findings of EMNLP 2026](https://aclanthology.org/2026.findings-emnlp.479/)
+
+首次查證通常使用四次 Sol 呼叫，分別負責初稿與規劃、獨立作答、修訂、整份驗收。整份標註驗收通過後，批次工具可核准新項目並同步搜尋索引。
+
+如果第一次沒看清楚圖上的字，找到較清晰的原圖或可辨讀的局部，就回到 **Plan Verifications**，只針對那句文字再查一次。若更新的文字改變了笑點或用法，改好後重新檢查整份標註。找不到可用資料，或再查一次仍無法確認時，保留原圖和未通過原因，暫緩收錄並交人工處理。批次中重複的問題可以集中處理。
+
+**目前批次工具的流程**
+
+1. **Generate Baseline Response。** GPT‑6.2 Sol 讀原圖，整理畫面、原文、笑點與用法。
+2. **Plan Verifications。** Sol 在同一次呼叫中列出待查類別。程式提供固定的中性問句，至少檢查圖中文字、主體、動作表情與畫面對照。
+3. **Execute Verifications。** 另開一次 Sol 呼叫，只傳原圖、查證問題與來源節錄，由 Sol 回報能確認的觀察及其依據。
+4. **Generate Final Verified Response。** Sol 依查證回答修訂初稿，再由另一次 Sol 呼叫依原圖與來源驗收整份標註。角色、作品或流傳背景必須有直接支持主張的引文，程式會核對引文是否逐字出現在節錄中。
+
+[批次工具用法](annotation-batch.md)
+
 ## 技術
 
 | | |

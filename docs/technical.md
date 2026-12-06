@@ -61,6 +61,33 @@ The words used are in [GLOSSARY.md](GLOSSARY.md).
 The reasoning behind this and the other major choices, including what was measured and what the
 trade-offs are, is in **[docs/DECISIONS.md](docs/DECISIONS.md)**.
 
+### Batch meme annotation and indexing
+
+Search runs semantic and keyword retrieval together over the same set of approved memes. Indexing starts with the original image and its source details, continues through batch annotation and approval, and writes the approved records to the index. [WTM Meme Search and Indexing Workflow](images/search-architecture.en.drawio.png)
+
+- **Semantic retrieval** uses BGE-M3 via Ollama to embed queries and meme annotations, then retrieves candidates by cosine distance.
+- **Keyword retrieval** uses BM25.
+- **Fusion** uses Convex Fusion. Scale each retrieval list to 0–1 and sum the weighted scores. The default weights are 70% semantic and 30% keyword.
+
+The flowchart introduces the use case, then shows how search reads from the index and indexing writes approved annotations to it. [arc42 runtime view](https://docs.arc42.org/section-6/) · [Google Search stages](https://developers.google.com/search/docs/fundamentals/how-search-works#introducing-the-three-stages-of-google-search)
+
+The batch follows Woodpecker's approach of decomposing a description into questions and revising it using visual evidence. Chain-of-Verification's Two-Step variant separates planning from answering so the verifier never sees the draft. The papers evaluated visual hallucinations and text tasks respectively. Meme-specific annotation accuracy in WTM has yet to be measured. [Woodpecker](https://doi.org/10.1007/s11432-024-4251-x) · [Chain-of-Verification (Findings of ACL 2024)](https://aclanthology.org/2024.findings-acl.212/)
+
+CoVe's 2-Step variant uses separate calls for planning and answering. Planning reads the draft, and the answering call receives only the verification questions. Lai and Huang evaluated a related design for multimodal models in 2026. On their subset of abnormal images paired with false text, withholding that text during the first visual pass improved GPT‑5.1 accuracy from 63.7% to 84.2% in a matched two-call comparison. This supports separating visual observation from later reconciliation. WTM's accuracy with Sol on memes has yet to be measured. [CoVe paper, Section 3](https://aclanthology.org/2024.findings-acl.212.pdf#page=2) · [Lai and Huang, Findings of EMNLP 2026](https://aclanthology.org/2026.findings-emnlp.479/)
+
+An initial pass uses four Sol calls for drafting and planning, independent verification, revision, and final acceptance. The batch runner can approve new entries and sync the search index once the complete annotation passes.
+
+If image text is unreadable on the first pass, a clearer original or a legible crop enables one targeted retry starting at **Plan Verifications**. Recheck the entire annotation after updating the transcription and any affected explanation or use cases. If usable evidence is unavailable or the retry still fails, hold indexing and send the image and reason for manual review. Recurring problems in the same batch can be handled together.
+
+**Current batch runner**
+
+1. **Generate Baseline Response.** GPT‑6.2 Sol reads the original and drafts descriptions, transcriptions, meanings, and use cases.
+2. **Plan Verifications.** The same Sol call selects fields to check. The runner uses neutral questions covering text, subjects, actions, and visual contrasts for each image.
+3. **Execute Verifications.** A fresh Sol call receives the original image, verification questions, and source excerpts. It reports observable details and their evidence.
+4. **Generate Final Verified Response.** Sol revises the draft using the answers, and a separate call checks the entire annotation against the image and sources. Claims about identities, works, or origins require a quotation that directly supports the claim. The runner also checks that the quotation appears verbatim in the supplied excerpt.
+
+[Batch runner instructions (Traditional Chinese)](annotation-batch.md)
+
 ## Tech stack
 
 | | |
