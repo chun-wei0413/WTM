@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # The backend: a Spring Boot application. Build:  docker build -f deployment/backend/Dockerfile -t wtm-backend .   (from the root of the repository)
 
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM maven:3.10.0-eclipse-temurin-27 AS build
 WORKDIR /build
 # Dependencies first, so a change to the code does not download them again.
 COPY backend/pom.xml .
