@@ -63,7 +63,8 @@ WTM 支援從單張圖片、資料夾或圖片網址匯入梗圖。系統保留�
 ## 架構
 
 語意搜尋使用 BGE‑M3 產生向量，依餘弦距離找相近的梗圖。關鍵字搜尋使用 BM25。
-WTM 以 Convex Fusion 合併兩路結果。原圖存放在 S3 相容的物件儲存。
+WTM 以 Convex Fusion 合併兩路結果。建索引時，BGE‑M3 把核准後的標註文字轉成向量，WTM 將文字與向量一同寫入搜尋索引。
+原圖存放在 S3 相容的物件儲存。
 
 [![WTM 梗圖搜尋與建索引流程](docs/images/search-architecture.drawio.png)](docs/images/search-architecture.drawio.png)
 

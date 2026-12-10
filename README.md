@@ -69,7 +69,8 @@ administrator sees both side by side ("user report: ...; suggested change: ...")
 ## Architecture
 
 Semantic search uses BGE-M3 embeddings and cosine distance. Keyword search uses BM25. WTM combines their rankings
-with Convex Fusion. The image files are stored in S3-compatible object storage.
+with Convex Fusion. During indexing, BGE-M3 embeds the approved annotation text, and WTM writes both the text and
+its vector to the search index. The image files are stored in S3-compatible object storage.
 
 [![WTM Meme Search and Indexing Workflow](docs/images/search-architecture.en.drawio.png)](docs/images/search-architecture.en.drawio.png)
 
